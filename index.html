@@ -12,12 +12,12 @@
 <link rel="icon" href="icon.png">
 <title>SY Voice</title>
 <!--
-  SY Voice ver1.2
+  SY Voice ver1.3
   声を録音して、Gemini で文字にするアプリです。
   ・録音 → 文字にする → 自動でコピー
   ・履歴（コピー・再生・再試行・音声の保存）
   ・辞書（固有名詞を手で追加／自動で追加）
-  ・パソコンに送る（文字だけを「SY Voice PC受け取り」に送り、職場のパソコンで見る）
+  ・Notionに送る（文字だけを「SY Voice 中つぎ」(GAS) に送り、Claude で整えて Notion に残す。職場のパソコンは Notion で見る）
   音声・履歴・辞書は、このブラウザの中だけに保存されます。
 -->
 <style>
@@ -132,6 +132,7 @@ label.field{display:block; margin:10px 0 4px; font-weight:700; font-size:15px}
 .badge.fail{background:var(--red-weak); color:var(--red)}
 .badge.wait{background:var(--accent-weak); color:var(--accent)}
 .badge.ok{background:var(--green-weak); color:var(--green)}
+.htext.raw{color:var(--sub); font-size:15px; border-left:3px solid var(--line); padding-left:10px}
 .empty{text-align:center; color:var(--sub); padding:30px 10px}
 
 /* 辞書 */
@@ -168,7 +169,7 @@ label.field{display:block; margin:10px 0 4px; font-weight:700; font-size:15px}
 </head>
 <body>
 
-<header><div class="inner"><h1>SY Voice</h1><span class="ver">声を文字に　ver1.2</span></div></header>
+<header><div class="inner"><h1>SY Voice</h1><span class="ver">声を文字に　ver1.3</span></div></header>
 
 <main>
 
@@ -302,26 +303,41 @@ label.field{display:block; margin:10px 0 4px; font-weight:700; font-size:15px}
   </div>
 
   <div class="card">
-    <h3>パソコンに送る</h3>
-    <div class="sub small">文字にした文を、職場のパソコンの「SY Voice 受け取り」ページに出します。送るのは文字だけで、音声は送りません。</div>
+    <h3>Claudeで整えてNotionに送る</h3>
+    <div class="sub small">文字にした文を「SY Voice 中つぎ」（Googleで動くしくみ）に送り、Claude がきれいに整えてから、Notion の表「SY Voice」に書き足します。整えた文は、ここの履歴とコピーにも使います。送るのは文字だけで、音声は送りません。</div>
     <ol class="steps sub small">
-      <li>パソコンで「SY Voice 受け取り」ページを開き、合言葉を決める</li>
-      <li>そのページの住所（https://script.google.com/macros/s/…/exec）を下に貼り付ける</li>
-      <li>同じ合言葉を入れて「保存」を押し、「ためしに送る」で確かめる</li>
+      <li>中つぎの住所（https://script.google.com/macros/s/…/exec）を下に貼り付ける</li>
+      <li>合言葉を入れて「保存」を押す</li>
+      <li>「ためしに送る」を押して、Notion に入ったか確かめる</li>
     </ol>
-    <label class="field" for="pcUrlInput">受け取りページの住所</label>
+    <label class="field" for="pcUrlInput">中つぎの住所</label>
     <input type="text" id="pcUrlInput" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false">
     <label class="field" for="pcKeyInput" style="margin-top:8px">合言葉</label>
-    <input type="password" id="pcKeyInput" placeholder="パソコンで決めた合言葉" autocomplete="off" spellcheck="false">
+    <input type="password" id="pcKeyInput" placeholder="決めてある合言葉" autocomplete="off" spellcheck="false">
     <div class="btns" style="margin-top:10px">
       <button class="btn primary" id="pcSave">保存</button>
       <button class="btn" id="pcTest">ためしに送る</button>
     </div>
     <div id="pcMsg"></div>
     <div class="switch" style="margin-top:10px">
-      <div class="lbl"><b>文字にできたら自動で送る</b><span>オフにしても、履歴の「PCに送る」で1件ずつ送れます</span></div>
+      <div class="lbl"><b>文字にできたら自動で送る</b><span>オフにしても、履歴の「Notionに送る」で1件ずつ送れます</span></div>
       <input type="checkbox" id="optSendPc">
     </div>
+  </div>
+
+  <div class="card">
+    <h3>整え方（Claude）</h3>
+    <label class="field" for="styleSelect">どのように整えるか</label>
+    <select id="styleSelect">
+      <option value="light">ほぼそのまま（言いよどみを消して、句読点を整えるだけ）</option>
+      <option value="clean">整える（読みやすい書き言葉にする）</option>
+      <option value="formal">文書（です・ます調のきちんとした文）</option>
+      <option value="list">箇条書き（要点を並べる）</option>
+    </select>
+    <label class="field" for="memoInput" style="margin-top:10px">自分の書き方メモ</label>
+    <textarea id="memoInput" rows="4" placeholder="例：学校名は「〇〇中」と書く／数字は半角で書く／生徒は「生徒A」のように書く"></textarea>
+    <div class="btns" style="margin-top:8px"><button class="btn small" id="memoSave">メモを保存</button></div>
+    <div class="sub small" style="margin-top:6px">辞書の語句も、毎回 Claude に渡して、その書き方を守るように頼みます。生徒の実名は書かないでください。</div>
   </div>
 
   <div class="card">
@@ -331,7 +347,7 @@ label.field{display:block; margin:10px 0 4px; font-weight:700; font-size:15px}
       <button class="btn small danger" id="clearHistory">履歴と音声をすべて消す</button>
     </div>
   </div>
-  <div class="sub small" style="text-align:center">SY Voice ver1.2</div>
+  <div class="sub small" style="text-align:center">SY Voice ver1.3</div>
 </section>
 
 </main>
@@ -354,7 +370,7 @@ label.field{display:block; margin:10px 0 4px; font-weight:700; font-size:15px}
 'use strict';
 
 /* ========== 基本の設定 ========== */
-const VERSION = '1.2';
+const VERSION = '1.3';
 const WAIT_SEC = 120;          // Geminiの答えを待つのは最長2分
 const DEFAULT_MODEL = 'gemini-flash-latest';
 const MAX_SEC = 360;           // 1回の録音は最長6分
@@ -362,8 +378,10 @@ const LS = {
   key: 'syvoice.apiKey', model: 'syvoice.model', cleanup: 'syvoice.cleanup',
   autoCopy: 'syvoice.autoCopy', autoAdd: 'syvoice.autoAdd', autoPeople: 'syvoice.autoPeople',
   terms: 'syvoice.terms',
-  pcUrl: 'syvoice.pcUrl', pcKey: 'syvoice.pcKey', sendPc: 'syvoice.sendPc'
+  pcUrl: 'syvoice.pcUrl', pcKey: 'syvoice.pcKey', sendPc: 'syvoice.sendPc',
+  style: 'syvoice.style', memo: 'syvoice.memo'
 };
+const STYLE_NAMES = { light: 'ほぼそのまま', clean: '整える', formal: '文書', list: '箇条書き' };
 
 const $ = (s, el = document) => el.querySelector(s);
 const getBool = (k, def) => { const v = localStorage.getItem(k); return v === null ? def : v === '1'; };
@@ -779,7 +797,7 @@ async function transcribeItem(id) {
     const blob = await idb.get('audio', id);
     if (!blob) throw new Error('音声が見つかりません。');
     const r = await geminiTranscribe(blob);
-    item.text = r.text; item.status = 'done';
+    item.text = r.text; item.rawText = null; item.pc = null; item.pcError = null; item.status = 'done';
     if (!r.text) item.error = '声が聞き取れませんでした。';
     if (getBool(LS.autoAdd, true)) {
       let n = 0;
@@ -791,36 +809,49 @@ async function transcribeItem(id) {
   }
   await idb.put('history', item).catch(() => {});
   renderHistory(); if (latestId === id) showLatest(item);
-  if (item.status === 'done' && item.text && pcReady() && getBool(LS.sendPc, true)) sendToPc(item);
+  if (item.status === 'done' && item.text && pcReady() && getBool(LS.sendPc, true)) await sendToPc(item);
   return item;
 }
 
-/* ========== パソコンに送る ========== */
+/* ========== Claudeで整えてNotionに送る ========== */
 function pcReady() { return !!(localStorage.getItem(LS.pcUrl) && localStorage.getItem(LS.pcKey)); }
 function okPcUrl(u) { return /^https:\/\/script\.google\.com\/(a\/[^/]+\/)?macros\/s\/[\w-]+\/exec$/.test(u); }
+function sendOptions() {
+  return {
+    style: STYLE_NAMES[localStorage.getItem(LS.style)] ? localStorage.getItem(LS.style) : 'clean',
+    memo: localStorage.getItem(LS.memo) || '',
+    terms: terms.slice(0, 300).map(t => ({ w: t.word, r: t.reading || '' }))
+  };
+}
+// 中つぎに送って、答えをそのまま返す（つながらないときだけ止める）
 async function postToPc(payload) {
   const url = localStorage.getItem(LS.pcUrl), key = localStorage.getItem(LS.pcKey);
-  if (!url || !key) throw new Error('「設定」→「パソコンに送る」で、住所と合言葉を入れてください。');
+  if (!url || !key) throw new Error('「設定」→「Claudeで整えてNotionに送る」で、住所と合言葉を入れてください。');
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 90000);
   let res;
   try {
     // text/plain で送ると、Google 側で受け取れる
     res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(Object.assign({ key }, payload)) });
+      body: JSON.stringify(Object.assign({ key }, sendOptions(), payload)), signal: ctrl.signal });
   } catch (e) {
-    throw new Error('パソコンに送れませんでした。インターネットにつながっているか、住所が正しいかを確かめてください。');
-  }
+    if (e && e.name === 'AbortError') throw new Error('時間がかかりすぎました。少し待ってから送り直してください。');
+    throw new Error('送れませんでした。インターネットにつながっているか、住所が正しいかを確かめてください。');
+  } finally { clearTimeout(timer); }
   const data = await res.json().catch(() => null);
-  if (!data) throw new Error('パソコンに送れませんでした。住所が「受け取り」ページのものか確かめてください（Googleの公開で「全員」にしてあるかも確かめてください）。');
-  if (!data.ok) throw new Error(data.error || 'パソコンに送れませんでした。');
+  if (!data) throw new Error('送れませんでした。住所が「SY Voice 中つぎ」のものか確かめてください（Googleの公開で「全員」にしてあるかも確かめてください）。');
   return data;
 }
 async function sendToPc(item, manual) {
-  item.pc = 'sending'; item.pcError = null;
+  item.pc = 'sending'; item.pcError = null; item.pcNote = '';
   renderHistory(); if (latestId === item.id) showLatest(item);
+  const raw = item.rawText || item.text;
   try {
-    await postToPc({ id: item.id, text: item.text, at: item.createdAt });
-    item.pc = 'sent';
-    if (manual) toast('パソコンに送りました');
+    const d = await postToPc({ id: item.id, text: raw, at: item.createdAt });
+    if (d.text) { item.rawText = raw; item.text = d.text; item.formatted = !!d.formatted; }
+    item.pcNote = d.note || '';
+    if (d.ok) { item.pc = 'sent'; if (manual) toast(d.formatted ? '整えて、Notionに送りました' : 'Notionに送りました（整えられませんでした）'); }
+    else { item.pc = 'failed'; item.pcError = d.error || '送れませんでした。'; if (manual) toast(item.pcError, 4000); }
   } catch (e) {
     item.pc = 'failed'; item.pcError = (e && e.message) || String(e);
     if (manual) toast(item.pcError, 4000);
@@ -842,9 +873,10 @@ function showLatest(item) {
   note.innerHTML = (item.added ? '<div class="note ok">新しい語を ' + item.added + ' 個、辞書に追加しました。</div>' : '') + pcNote(item);
 }
 function pcNote(item) {
-  if (item.pc === 'sending') return '<div class="note info">パソコンに送っています…</div>';
-  if (item.pc === 'sent') return '<div class="note ok">パソコンに送りました。</div>';
-  if (item.pc === 'failed') return '<div class="note err">' + esc(item.pcError || 'パソコンに送れませんでした。') + '（履歴の「PCに送る」で送り直せます）</div>';
+  const extra = item.pcNote ? '<div class="note err">' + esc(item.pcNote) + '</div>' : '';
+  if (item.pc === 'sending') return '<div class="note info">Claudeで整えて、Notionに送っています…</div>';
+  if (item.pc === 'sent') return '<div class="note ok">' + (item.formatted ? 'Claudeで整えて、Notionに送りました。' : 'Notionに送りました。') + '</div>' + extra;
+  if (item.pc === 'failed') return '<div class="note err">' + esc(item.pcError || '送れませんでした。') + '（履歴の「Notionに送る」で送り直せます）</div>' + extra;
   return '';
 }
 
@@ -883,6 +915,7 @@ function extFor(type) {
 }
 
 let playingId = null;
+const showRaw = new Set();
 function renderHistory() {
   const list = $('#hisList');
   const q = normWord($('#hisSearch').value || '');
@@ -894,16 +927,19 @@ function renderHistory() {
     if (h.status === 'transcribing') { badge = '<span class="badge wait">文字にしています</span>'; body = '<div class="htext wait">（文字にしています…）</div>'; }
     else if (h.status === 'failed') { badge = '<span class="badge fail">うまくいきませんでした</span>'; body = '<div class="htext fail">' + esc(h.error || '') + '</div>'; }
     else body = h.text ? '<div class="htext">' + esc(h.text) + '</div>' : '<div class="htext wait">（声が聞き取れませんでした）</div>';
-    if (h.pc === 'sent') badge += '<span class="badge ok">PCに送った</span>';
-    else if (h.pc === 'failed') badge += '<span class="badge fail">PCに送れなかった</span>';
+    if (h.pc === 'sent') badge += '<span class="badge ok">' + (h.formatted ? '整えてNotionへ' : 'Notionへ送った') + '</span>';
+    else if (h.pc === 'failed') badge += '<span class="badge fail">Notionに送れなかった</span>';
+    else if (h.pc === 'sending') badge += '<span class="badge wait">整えています</span>';
+    if (h.rawText && h.rawText !== h.text && showRaw.has(h.id)) body += '<div class="htext raw"><b>元の文：</b>' + esc(h.rawText) + '</div>';
     const playing = playingId === h.id;
-    const busy = h.status === 'transcribing';
+    const busy = h.status === 'transcribing' || h.pc === 'sending';
     return '<div class="hcard" data-id="' + esc(h.id) + '">' +
       '<div class="hmeta"><span>' + fmtDate(h.createdAt) + '</span><span>・' + fmtDur(h.duration) + '</span>' + badge + '</div>' +
       body +
       '<div class="btns">' +
         '<button class="btn small" data-act="copy"' + (h.status === 'done' && h.text ? '' : ' disabled') + '>コピー</button>' +
-        (pcReady() ? '<button class="btn small" data-act="pc"' + (h.status === 'done' && h.text && h.pc !== 'sending' ? '' : ' disabled') + '>' + (h.pc === 'sent' ? 'PCに送り直す' : 'PCに送る') + '</button>' : '') +
+        (pcReady() ? '<button class="btn small" data-act="pc"' + (h.status === 'done' && h.text && h.pc !== 'sending' ? '' : ' disabled') + '>' + (h.pc === 'sent' ? '整え直して送る' : 'Notionに送る') + '</button>' : '') +
+        (h.rawText && h.rawText !== h.text ? '<button class="btn small" data-act="raw">' + (showRaw.has(h.id) ? '元の文を閉じる' : '元の文') + '</button>' : '') +
         '<button class="btn small" data-act="play">' + (playing ? '■ 止める' : '▶ 再生') + '</button>' +
         '<button class="btn small" data-act="retry"' + (busy ? ' disabled' : '') + '>再試行</button>' +
         '<button class="btn small" data-act="download">音声を保存</button>' +
@@ -965,6 +1001,7 @@ $('#hisList').addEventListener('click', e => {
   const act = b.dataset.act;
   if (act === 'copy') copyText(h.text);
   else if (act === 'pc') sendToPc(h, true);
+  else if (act === 'raw') { showRaw.has(id) ? showRaw.delete(id) : showRaw.add(id); renderHistory(); }
   else if (act === 'play') togglePlay(id);
   else if (act === 'retry') { transcribeItem(id).then(r => { if (r && r.status === 'done') toast('文字にし直しました'); }); }
   else if (act === 'download') downloadAudio(h);
@@ -1104,6 +1141,10 @@ bindSwitch('#optAutoCopy', LS.autoCopy, true);
 bindSwitch('#optAutoAdd', LS.autoAdd, true);
 bindSwitch('#optAutoPeople', LS.autoPeople, false);
 bindSwitch('#optSendPc', LS.sendPc, true);
+$('#styleSelect').value = STYLE_NAMES[localStorage.getItem(LS.style)] ? localStorage.getItem(LS.style) : 'clean';
+$('#styleSelect').addEventListener('change', e => { localStorage.setItem(LS.style, e.target.value); toast('整え方を「' + STYLE_NAMES[e.target.value] + '」にしました'); });
+$('#memoInput').value = localStorage.getItem(LS.memo) || '';
+$('#memoSave').addEventListener('click', () => { localStorage.setItem(LS.memo, $('#memoInput').value.trim()); toast('メモを保存しました'); });
 
 function pcMsg(cls, msg) { $('#pcMsg').innerHTML = msg ? '<div class="note ' + cls + '">' + esc(msg) + '</div>' : ''; }
 $('#pcUrlInput').value = localStorage.getItem(LS.pcUrl) || '';
@@ -1112,7 +1153,7 @@ $('#pcSave').addEventListener('click', () => {
   const u = $('#pcUrlInput').value.trim(), k = $('#pcKeyInput').value.trim();
   if (!u && !k) {
     localStorage.removeItem(LS.pcUrl); localStorage.removeItem(LS.pcKey);
-    pcMsg('info', '送り先を消しました。パソコンには送りません。'); renderHistory(); return;
+    pcMsg('info', '送り先を消しました。Notionには送りません。'); renderHistory(); return;
   }
   if (!okPcUrl(u)) { pcMsg('err', '住所の形がちがいます。「https://script.google.com/macros/s/」で始まり「/exec」で終わる住所を貼り付けてください。'); return; }
   if (!k) { pcMsg('err', '合言葉を入れてください。'); return; }
@@ -1123,8 +1164,9 @@ $('#pcTest').addEventListener('click', async () => {
   if (!pcReady()) { pcMsg('err', '先に住所と合言葉を入れて「保存」を押してください。'); return; }
   const btn = $('#pcTest'); btn.disabled = true; pcMsg('info', '送っています…');
   try {
-    await postToPc({ id: 'test-' + Date.now(), text: 'SY Voice からのためしの文です。これが見えたら、つながっています。', at: Date.now() });
-    pcMsg('ok', '送れました。パソコンの受け取りページに出ているか見てください。');
+    const d = await postToPc({ id: 'test-' + Date.now(), text: 'えーと、SY Voice からのためしの文です。あのー、これが見えたら、つながっています。', at: Date.now() });
+    if (!d.ok) throw new Error((d.error || '送れませんでした。') + (d.note ? '\n' + d.note : ''));
+    pcMsg(d.formatted ? 'ok' : 'err', (d.formatted ? 'Claudeで整えて、Notionに送れました。Notionの表「SY Voice」を見てください。\n整えた文：' + d.text : 'Notionには送れましたが、Claudeで整えられませんでした。\n' + (d.note || '')));
   } catch (e) { pcMsg('err', (e && e.message) || String(e)); }
   btn.disabled = false;
 });
