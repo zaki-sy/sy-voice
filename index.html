@@ -12,7 +12,7 @@
 <link rel="icon" href="icon.png">
 <title>SY Voice</title>
 <!--
-  SY Voice ver1.1
+  SY Voice ver1.2
   声を録音して、Gemini で文字にするアプリです。
   ・録音 → 文字にする → 自動でコピー
   ・履歴（コピー・再生・再試行・音声の保存）
@@ -114,7 +114,7 @@ label.field{display:block; margin:10px 0 4px; font-weight:700; font-size:15px}
 .spin{width:56px; height:56px; border-radius:50%; border:6px solid rgba(255,255,255,.35); border-top-color:#fff; animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .result{white-space:pre-wrap; word-break:break-word; font-size:18px; line-height:1.8; min-height:2em; -webkit-user-select:text; user-select:text}
-.note{border-radius:12px; padding:10px 12px; font-size:15px; margin-top:10px}
+.note{border-radius:12px; padding:10px 12px; font-size:15px; margin-top:10px; white-space:pre-wrap; word-break:break-word}
 .note.err{background:var(--red-weak); color:var(--red)}
 .note.ok{background:var(--green-weak); color:var(--green)}
 .note.info{background:var(--accent-weak); color:var(--accent)}
@@ -168,7 +168,7 @@ label.field{display:block; margin:10px 0 4px; font-weight:700; font-size:15px}
 </head>
 <body>
 
-<header><div class="inner"><h1>SY Voice</h1><span class="ver">声を文字に　ver1.1</span></div></header>
+<header><div class="inner"><h1>SY Voice</h1><span class="ver">声を文字に　ver1.2</span></div></header>
 
 <main>
 
@@ -331,7 +331,7 @@ label.field{display:block; margin:10px 0 4px; font-weight:700; font-size:15px}
       <button class="btn small danger" id="clearHistory">履歴と音声をすべて消す</button>
     </div>
   </div>
-  <div class="sub small" style="text-align:center">SY Voice ver1.1</div>
+  <div class="sub small" style="text-align:center">SY Voice ver1.2</div>
 </section>
 
 </main>
@@ -354,7 +354,8 @@ label.field{display:block; margin:10px 0 4px; font-weight:700; font-size:15px}
 'use strict';
 
 /* ========== 基本の設定 ========== */
-const VERSION = '1.1';
+const VERSION = '1.2';
+const WAIT_SEC = 120;          // Geminiの答えを待つのは最長2分
 const DEFAULT_MODEL = 'gemini-flash-latest';
 const MAX_SEC = 360;           // 1回の録音は最長6分
 const LS = {
@@ -686,13 +687,43 @@ function buildPrompt() {
 
 function apiErrorMessage(status, data, model) {
   const msg = (data && data.error && data.error.message) || '';
+  return apiErrorBase(status, msg, model) + (msg ? '\n（Googleの説明：' + msg.slice(0, 200) + '）' : '');
+}
+function apiErrorBase(status, msg, model) {
   if (status === 400 && /api key/i.test(msg)) return 'APIキーが正しくないようです。「設定」タブで入れ直してください。';
   if (status === 401 || status === 403) return 'このAPIキーでは使えないようです。Google AI Studioでキーを確かめてください。';
   if (status === 404) return 'モデル「' + model + '」が見つかりません。「設定」タブの「一覧から選ぶ」で選び直してください。';
   if (status === 429) return '使える量の上限に達しました。少し待ってから「再試行」を押すか、Google AI Studioで支払いの設定を確かめてください。';
   if (status === 413) return '音声が長すぎて送れませんでした。';
   if (status >= 500) return 'Geminiの側でうまくいきませんでした。少し待ってから「再試行」を押してください。';
-  return 'Geminiからエラーが返りました（' + status + '）。' + msg;
+  return 'Geminiからエラーが返りました（' + status + '）。';
+}
+
+// モデルごとの「考える時間」の指定（2.x の世代と 3 以降で書き方がちがう）
+function thinkingFor(model) {
+  const m = String(model).toLowerCase();
+  if (/gemini-(1\.|2\.0)/.test(m)) return null;                 // 考えないモデル
+  if (/gemini-2\.5/.test(m)) return /flash/.test(m) ? { thinkingBudget: 0 } : { thinkingBudget: 128 };
+  return { thinkingLevel: 'low' };                              // 3 以降・「latest」
+}
+async function callGemini(model, key, body) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), WAIT_SEC * 1000);
+  try {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify(body),
+      signal: ctrl.signal
+    });
+    const data = await res.json().catch(() => null);
+    return { res, data };
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw new Error('時間がかかりすぎました（' + (WAIT_SEC / 60) + '分）。少し待ってから「再試行」を押してください。');
+    throw new Error('Geminiにつながりませんでした。インターネットにつながっているか確かめてください（職場のネットワークでは止められていることがあります）。');
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function geminiTranscribe(blob) {
@@ -705,7 +736,7 @@ async function geminiTranscribe(blob) {
   const body = {
     contents: [{ role: 'user', parts: [{ text: buildPrompt() }, { inline_data: { mime_type: mime, data: b64 } }] }],
     generationConfig: {
-      temperature: 0,
+      maxOutputTokens: 16384,
       responseMimeType: 'application/json',
       responseSchema: {
         type: 'OBJECT',
@@ -714,17 +745,15 @@ async function geminiTranscribe(blob) {
       }
     }
   };
-  let res;
-  try {
-    res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify(body)
-    });
-  } catch (e) {
-    throw new Error('Geminiにつながりませんでした。インターネットにつながっているか確かめてください（職場のネットワークでは止められていることがあります）。');
+  // 文字起こしは深く考えなくてよいので、考える時間を短くする（速くなる）
+  const think = thinkingFor(model);
+  if (think) body.generationConfig.thinkingConfig = think;
+  let { res, data } = await callGemini(model, key, body);
+  if (!res.ok && res.status === 400 && think && /think/i.test((data && data.error && data.error.message) || '')) {
+    // このモデルが「考える時間」の指定を受けつけないときは、指定なしでもう一度
+    delete body.generationConfig.thinkingConfig;
+    ({ res, data } = await callGemini(model, key, body));
   }
-  const data = await res.json().catch(() => null);
   if (!res.ok) throw new Error(apiErrorMessage(res.status, data, model));
   if (data && data.promptFeedback && data.promptFeedback.blockReason) {
     throw new Error('Geminiが文字にするのを断りました（' + data.promptFeedback.blockReason + '）。');
