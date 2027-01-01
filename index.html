@@ -13,9 +13,10 @@
 <link rel="icon" href="icon.png">
 <title>SY Voice</title>
 <!--
-  SY Voice ver2.2
+  SY Voice ver2.3
   ・話す：真ん中のマイクで iPhone・iPad のショートカット「SY Voice」を呼び出す（声→文字→Claude→コピー→Notion）
-  ・履歴：Notion の表「SY Voice Log」を、中つぎ（GAS ver1.4）から読む
+  ・履歴：Notion の表「SY Voice Log」を、中つぎ（GAS）から読む
+  ・書く：文を選び、直し方を伝えて、その場で直す（中つぎ ver1.5 が要る）
   ・辞書：中つぎに預けて iPhone と iPad でそろえ、「反映」でショートカットに渡す
 -->
 <style>
@@ -86,6 +87,17 @@ input::placeholder{color:var(--sub);opacity:1}
 .field input{width:100%;height:32px;background:none;border:0;outline:0;text-overflow:ellipsis}
 .item:focus-within{background:var(--raise)}
 .note{color:var(--sub);font-size:14px;margin:8px 2px 14px}
+
+/* 書く */
+#t{display:block;width:100%;height:min(38vh,360px);min-height:150px;border:0;outline:0;resize:none;background:var(--card);border-radius:var(--r);padding:16px var(--pad);font:inherit;font-size:17px;line-height:1.75;color:inherit}
+#t:focus{box-shadow:0 0 0 2px var(--blue)}#t[readonly]{opacity:.55}
+textarea::placeholder{color:var(--sub);opacity:1}
+#scope{color:var(--sub);font-size:14px;margin:16px 2px 8px;overflow-wrap:anywhere}
+#scope b{color:var(--blue);font-weight:600}
+.ask{display:flex;gap:8px}.ask input{flex:1;min-width:0;height:48px;border:0;outline:0;border-radius:14px;background:var(--card);padding:0 14px;font-size:16px}.ask input:focus{box-shadow:0 0 0 2px var(--blue)}.ask .btn{min-height:48px;border-radius:24px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}.chips button{min-height:44px;padding:0 16px;border-radius:22px;background:#e0eaf6;color:var(--blue);font-size:15px;font-weight:600}
+.btn:disabled,.chips button:disabled{opacity:.45}
+#wmsg{min-height:1.65em;margin:12px 2px;font-size:15px}#wmsg.bad{color:#b3260f}
 
 /* 下のタブ */
 .dock{position:fixed;left:0;right:0;bottom:0;padding:24px 14px calc(env(safe-area-inset-bottom) + 12px);background:linear-gradient(transparent,var(--bg) 55%);pointer-events:none;z-index:5}
@@ -158,6 +170,7 @@ dialog .row .btn{flex:1;min-height:50px;border-radius:25px}
 <symbol id="book" viewBox="0 0 24 24"><path d="M5 18.5V6a2 2 0 0 1 2-2h12v13H6.5a1.5 1.5 0 0 0 0 3H19M9 8h6"/></symbol>
 <symbol id="gear" viewBox="0 0 24 24"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.5"/><circle cx="8" cy="16" r="2.5"/></symbol>
 <symbol id="micr" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></symbol>
+<symbol id="pen" viewBox="0 0 24 24"><path d="m4 20 1-4.5L16 4.5l3.5 3.5L8.5 19zM13.5 7l3.5 3.5"/></symbol>
 <symbol id="find" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></symbol>
 <symbol id="redo" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1M19 4v4h-4"/></symbol>
 <symbol id="x" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></symbol>
@@ -165,12 +178,12 @@ dialog .row .btn{flex:1;min-height:50px;border-radius:25px}
 
 <main>
 <section id="p-home">
-  <h1>SY Voice</h1>
+  <div class="head"><h1>SY Voice</h1><button class="icon" id="gearBtn" aria-label="設定"><svg><use href="#gear"/></svg></button></div>
   <div class="err" data-err hidden></div>
   <div class="card setup" id="setup" hidden><p>履歴を見るには、中つぎの住所と合言葉を入れてください。</p><button class="btn main" id="toSet">設定を開く</button></div>
   <div id="homeGrid" hidden>
   <div class="card"><p class="latest" id="latest"></p>
-    <div class="row"><span class="when num" id="latestWhen"></span><button class="btn main" id="latestCopy">コピー</button></div></div>
+    <div class="row"><span class="when num" id="latestWhen"></span><div class="btns"><button class="btn" id="latestFix">直す</button><button class="btn main" id="latestCopy">コピー</button></div></div></div>
   <div class="card">
     <div class="stats"><div><b class="num" id="sCount"></b><span>今週の件数</span></div><div><b class="num" id="sChars"></b><span>今週の文字数</span></div><div><b class="num" id="sDays"></b><span>使った日</span></div></div>
     <div class="map" id="map" role="img" aria-label="この18週間に使った日。明るいほど多い"></div>
@@ -188,6 +201,16 @@ dialog .row .btn{flex:1;min-height:50px;border-radius:25px}
   <div id="hist"></div>
 </section>
 
+<section id="p-write" hidden>
+  <div class="head"><h1>書く</h1><button class="btn" id="wback" disabled>元に戻す</button></div>
+  <textarea id="t" aria-label="文" placeholder="ここに書くか、貼りつけます。キーボードのマイクで話すこともできます。"></textarea>
+  <p id="scope"></p>
+  <div class="chips" id="chips"></div>
+  <form class="ask" id="ask" style="margin-top:12px"><input id="o" aria-label="どう直すか" placeholder="どう直すか（話してもよい）" autocomplete="off" enterkeyhint="done"><button class="btn main">直す</button></form>
+  <p id="wmsg" role="status"></p>
+  <div class="btns"><button class="btn main" id="wcopy">コピー</button><button class="btn" id="wsend">パソコンに送る</button><button class="btn" id="wclear">全部消す</button></div>
+</section>
+
 <section id="p-dict" hidden>
   <div class="head"><h1>辞書</h1><button class="btn main" id="add">言葉を追加</button></div>
   <label class="search"><svg><use href="#find"/></svg><input id="qd" type="search" placeholder="言葉か読みでさがす" aria-label="辞書をさがす"></label>
@@ -197,7 +220,7 @@ dialog .row .btn{flex:1;min-height:50px;border-radius:25px}
 </section>
 
 <section id="p-set" hidden>
-  <h1>設定</h1>
+  <div class="head"><h1>設定</h1><button class="btn" id="setBack">ホームに戻る</button></div>
   <h2>履歴と辞書</h2>
   <div class="list">
     <label class="field item"><span>中つぎの住所</span><input id="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec"></label>
@@ -210,7 +233,7 @@ dialog .row .btn{flex:1;min-height:50px;border-radius:25px}
   <h2>辞書の反映</h2>
   <p class="note" style="margin-top:0">音声入力の書き方がそろわないときに押してください。</p>
   <button class="btn" id="again">辞書をもう一度反映</button>
-  <p class="note" style="margin-top:28px">SY Voice ver2.2</p>
+  <p class="note" style="margin-top:28px">SY Voice ver2.3</p>
 </section>
 </main>
 
@@ -218,8 +241,8 @@ dialog .row .btn{flex:1;min-height:50px;border-radius:25px}
   <button class="tab" data-p="home"><svg><use href="#home"/></svg>ホーム</button>
   <button class="tab" data-p="hist"><svg><use href="#clock"/></svg>履歴</button>
   <button class="mic" id="mic" aria-label="話す"><svg><use href="#micr"/></svg></button>
+  <button class="tab" data-p="write"><svg><use href="#pen"/></svg>書く</button>
   <button class="tab" data-p="dict"><svg><use href="#book"/></svg>辞書</button>
-  <button class="tab" data-p="set"><svg><use href="#gear"/></svg>設定</button>
 </nav></div>
 
 <dialog id="dlg" aria-labelledby="dlgT"><form method="dialog">
@@ -256,8 +279,8 @@ const saveDic=()=>put(K.dict,dic);
 const needApply=()=>ready()&&!dic.send?dic.rev>(dic.applied||0):dic.handed==null?dic.terms.length>0||dic.n>0:dic.n!==dic.handed;
 
 /* ========== 中つぎ ========== */
-async function call(body){
-  const c=conf(), ac=new AbortController(), tm=setTimeout(()=>ac.abort(),40000);
+async function call(body,ms){
+  const c=conf(), ac=new AbortController(), tm=setTimeout(()=>ac.abort(),ms||40000);
   try{
     const res=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,key:c.key}),signal:ac.signal});
     let d;try{d=await res.json()}catch(e){throw new Error('中つぎの返事が読めませんでした。住所を確かめてください。')}
@@ -315,7 +338,7 @@ function home(){
   $('#setup').hidden=ready();$('#homeGrid').hidden=!H.length;
   const e=$('#homeEmpty');e.hidden=!ready()||H.length>0;e.textContent=waiting();
   $('#recent').replaceChildren();if(!H.length)return;
-  $('#latest').textContent=H[0].s;const lt=new Date(H[0].t);$('#latestWhen').textContent=dayName(lt)+' '+hm(lt);$('#latestCopy').onclick=()=>use(H[0]);
+  $('#latest').textContent=H[0].s;const lt=new Date(H[0].t);$('#latestWhen').textContent=dayName(lt)+' '+hm(lt);$('#latestCopy').onclick=()=>use(H[0]);$('#latestFix').onclick=()=>toWrite(H[0].s);
   const unit=(id,n,u)=>{$(id).replaceChildren(String(n),el('small','',u))};
   const now=new Date();now.setHours(0,0,0,0);const W=18,start=new Date(now);start.setDate(start.getDate()-now.getDay()-(W-1)*7);
   const sun=new Date(now);sun.setDate(sun.getDate()-now.getDay());const week=H.filter(h=>h.t>=+sun);
@@ -378,11 +401,41 @@ function open_(u){location.href=u}
 function speak(){open_(shortcutUrl())}
 function apply(){const t=dic.terms.map(d=>d.r?d.w+'（読み：'+d.r+'）':d.w).join('\n')||'（なし）';dic.handed=dic.n;if(!dic.send){dic.applied=dic.rev;dic.tell=true}saveDic();dict();open_(shortcutUrl(t));tellApplied()}
 
-function draw(){errors();if(page=='home')home();if(page=='hist')hist();if(page=='dict')dict()}
+/* ========== 書く：文を選んで、その場で直す ========== */
+const ORDERS=[['ていねいに','ていねいな、です・ます調の文にして'],['短く','大事なことを落とさずに、半分くらいの長さにして'],['箇条書きに','「・」の箇条書きにして'],['メール文に','そのまま送れるメールの本文にして']];
+const T=$('#t');let sel=[0,0],back=[],working=false;T.value=get('syvoice2.draft','');
+const keep=()=>put('syvoice2.draft',T.value);
+const part=()=>sel[1]>sel[0]?sel:[0,T.value.length];
+function scope(){const s=T.value.slice(sel[0],sel[1]).trim().replace(/\s+/g,' '),p=$('#scope');
+  if(s)p.replaceChildren('選んだところを直します：',el('b','',s.length>40?s.slice(0,40)+'…':s));else p.textContent='文の一部を選ぶと、そこだけ直せます。選ばなければ、全部を直します。';
+  const none=!T.value.trim()||working;document.querySelectorAll('#chips button,#ask button,#wcopy,#wsend,#wclear').forEach(b=>b.disabled=none);$('#wback').disabled=working||!back.length;T.readOnly=working}
+function wmsg(t,bad){const m=$('#wmsg');m.textContent=t;m.className=bad?'bad':''}
+// 下のらんを押しても、選んだ所を覚えておく
+document.addEventListener('selectionchange',()=>{if(document.activeElement===T){sel=[T.selectionStart,T.selectionEnd];scope()}});
+T.oninput=()=>{sel=[T.selectionStart,T.selectionEnd];keep();scope()};
+function swap(text,a,b){back.push(T.value);if(back.length>20)back.shift();T.value=T.value.slice(0,a)+text+T.value.slice(b);sel=[a,a+text.length];keep()}
+async function fix(body){
+  if(working||!T.value.trim())return;if(!ready())return wmsg('先に、ホームの右上の設定で、住所と合言葉を入れてください。',true);
+  const[a,b]=part(),src=T.value.slice(a,b);if(!src.trim())return;
+  working=true;scope();wmsg(body.order?'直しています…':'整えています…');
+  try{const d=await call({...body,text:src},90000);if(!d.text)throw new Error('中つぎが古い版です。ver1.5にしてください。');
+    swap(src.match(/^\s*/)[0]+d.text.trim()+src.match(/\s*$/)[0],a,b);$('#o').value='';wmsg(body.order?'直しました':'整えました')}
+  catch(e){wmsg(e.message+' 文はそのままです。',true)}
+  working=false;scope();
+}
+[['話した文を整える',null],...ORDERS].forEach(([n,o])=>{const b=el('button','',n);b.type='button';b.onclick=()=>fix(o?{mode:'voice_edit',order:o}:{mode:'voice',kind:''});$('#chips').append(b)});
+$('#ask').onsubmit=e=>{e.preventDefault();const o=$('#o').value.trim();if(!o)return wmsg('どう直すかを入れてください。例：もっとやさしく',true);$('#o').blur();fix({mode:'voice_edit',order:o})};
+$('#wback').onclick=()=>{if(!back.length)return;T.value=back.pop();sel=[0,0];keep();scope();wmsg('元に戻しました')};
+$('#wcopy').onclick=()=>copy(T.value.slice(...part()));
+$('#wclear').onclick=()=>{swap('',0,T.value.length);scope();wmsg('消しました。「元に戻す」で戻せます。')};
+$('#wsend').onclick=async()=>{if(!ready())return wmsg('先に、ホームの右上の設定で、住所と合言葉を入れてください。',true);const s=T.value.slice(...part());working=true;scope();wmsg('送っています…');try{await call({mode:'voice_log',text:s});wmsg('送りました。履歴とパソコンの画面に出ます。');refresh()}catch(e){wmsg(e.message,true)}working=false;scope()};
+function toWrite(s){if(T.value&&T.value!==s)back.push(T.value);T.value=s;sel=[0,0];keep();wmsg('');go('write')}
+
+function draw(){errors();if(page=='write')scope();if(page=='home')home();if(page=='hist')hist();if(page=='dict')dict()}
 function go(p){page=p;document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!='p-'+p);document.querySelectorAll('.tab').forEach(b=>b.dataset.p==p?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));if(p=='hist')shown=60;if(p=='dict')pullDic();draw();scrollTo(0,0)}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>go(b.dataset.p));
 $('#qh').oninput=()=>{shown=60;hist()};$('#qd').oninput=dict;
-$('#mic').onclick=speak;$('#reload').onclick=()=>ready()?refresh():go('set');$('#toSet').onclick=()=>go('set');
+$('#mic').onclick=speak;$('#setBack').onclick=()=>go('home');$('#reload').onclick=()=>ready()?refresh():go('set');$('#toSet').onclick=$('#gearBtn').onclick=()=>go('set');
 $('#syncBtn').onclick=$('#again').onclick=apply;
 $('#add').onclick=()=>{$('#w').value=$('#r').value='';$('#werr').textContent='';$('#dlg').showModal();$('#w').focus()};
 $('#cancel').onclick=()=>$('#dlg').close();
@@ -406,7 +459,7 @@ $('#check').onclick=async()=>{
 $('#reread').onclick=async()=>{const m=$('#setMsg');if(!ready())return m.textContent='先に、住所と合言葉を入れてください。';m.textContent='読み直しています…';while(busy)await new Promise(r=>setTimeout(r,200));await refresh(true);m.textContent=lastErr||'読み直しました。履歴は'+H.length+'件あります。'};
 /* ショートカットから戻ったら、新しくする */
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'){refresh();pullDic()}});
-go({his:'hist',hist:'hist',dic:'dict',dict:'dict',set:'set'}[location.hash.slice(1)]||'home');
+go({his:'hist',hist:'hist',dic:'dict',dict:'dict',set:'set',write:'write'}[location.hash.slice(1)]||'home');
 refresh();if(page!='dict')pullDic();
 if(/[?&]rec=1\b/.test(location.search)){history.replaceState(null,'',location.pathname);speak()}
 </script>
