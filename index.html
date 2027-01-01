@@ -13,8 +13,8 @@
 <link rel="icon" href="icon.png">
 <title>SY Voice</title>
 <!--
-  SY Voice ver3.0
-  ・話す：真ん中のマイクで iPhone・iPad のショートカット「SY Voice」を呼び出す（声→文字→Claude→コピー→Notion）
+  SY Voice ver3.1
+  ・話す：真ん中のマイクで、上の小さな画面がその場で聞き取る（Safariの音声認識→中つぎ→コピー→Notion）。使えない開き方のときは、ショートカット「SY Voice」を呼び出す
   ・履歴：Notion の表「SY Voice Log」を、中つぎ（GAS）から読む
   ・下書き：話した文を「保護者へ」などの形にし、空らんを埋めて、メールに渡す（中つぎ ver1.12 が要る）。送信はしない
   ・辞書：中つぎに預けて iPhone と iPad でそろえる。ショートカット ver0.5 は、中つぎの辞書をそのまま使う
@@ -114,6 +114,17 @@ textarea::placeholder{color:var(--sub);opacity:1}
 .mic svg{width:32px;height:32px}
 .mic:active{transform:scale(.94)}
 
+/* 話す：上からおりる小さな画面 */
+#live{position:fixed;z-index:8;top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;max-width:560px;margin:0 auto;background:#fff;border-radius:26px;padding:16px 18px;box-shadow:0 0 0 1px var(--line),0 14px 44px #14161a40;animation:drop .22s ease-out}
+@keyframes drop{from{transform:translateY(-24px);opacity:0}}
+#live .top{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px;min-height:44px}#live .top b{flex:1;min-width:0}
+#live .dot{width:12px;height:12px;border-radius:50%;background:var(--h2);flex:none}#live[data-s=on] .dot{background:var(--blue);animation:beat 1.1s infinite alternate}@keyframes beat{to{box-shadow:0 0 0 7px #03469426}}
+#live p{margin:4px 0 0;max-height:38vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:17px;line-height:1.7}#live p:empty{display:none}#live p.soft{color:var(--sub)}
+#live .btns{margin-top:14px}#live .btns:empty{display:none}
+.mic.on{background:var(--ink)}
+@media (prefers-reduced-motion:reduce){#live,#live .dot{animation:none!important}}
+.field select{width:100%;height:32px;background:none;border:0;outline:0;font:inherit;color:inherit}
+
 /* 追加のシートとお知らせ */
 dialog{border:0;padding:0;color:var(--ink);background:#fff;width:100%;max-width:600px;margin:auto auto 0;border-radius:28px 28px 0 0}
 dialog::backdrop{background:#14161a80}
@@ -178,6 +189,7 @@ dialog .row .btn{flex:1;min-height:50px;border-radius:25px}
 <symbol id="pen" viewBox="0 0 24 24"><path d="m4 20 1-4.5L16 4.5l3.5 3.5L8.5 19zM13.5 7l3.5 3.5"/></symbol>
 <symbol id="find" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></symbol>
 <symbol id="redo" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1M19 4v4h-4"/></symbol>
+<symbol id="stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/></symbol>
 <symbol id="x" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></symbol>
 </defs></svg>
 
@@ -237,11 +249,11 @@ dialog .row .btn{flex:1;min-height:50px;border-radius:25px}
   <p class="note" id="setMsg" role="status">履歴は、Notionの「SY Voice Log」から読みこみます。</p>
   <div class="btns"><button class="btn main" id="check">保存して確かめる</button><button class="btn" id="reread">履歴を全部読み直す</button></div>
   <h2>マイクボタン</h2>
-  <div class="list"><label class="field item"><span>呼び出すショートカットの名前</span><input id="scName" autocomplete="off"></label></div>
+  <div class="list"><label class="field item"><span>押したときの動き</span><select id="how"><option value="here">この画面で聞き取る</option><option value="sc">ショートカットを呼び出す</option></select></label><label class="field item"><span>呼び出すショートカットの名前</span><input id="scName" autocomplete="off"></label></div>
   <h2>メールの名のり</h2>
   <div class="list"><label class="field item"><span>「〜です。」に入る言葉</span><input id="sign" maxlength="60" autocomplete="off" placeholder="担任"></label></div>
   <p class="note" id="signMsg" role="status">例：〇〇中学校 3年1組担任。空にすると「担任」になります。</p>
-  <p class="note" style="margin-top:28px">SY Voice ver3.0</p>
+  <p class="note" style="margin-top:28px">SY Voice ver3.1</p>
 </section>
 </main>
 
@@ -260,6 +272,7 @@ dialog .row .btn{flex:1;min-height:50px;border-radius:25px}
   <p id="werr" role="alert"></p>
   <div class="row"><button type="button" class="btn" id="cancel">やめる</button><button class="btn main" id="save">追加</button></div>
 </form></dialog>
+<div id="live" role="dialog" aria-label="話す" hidden><div class="top"><i class="dot"></i><b id="liveT" role="status"></b><button class="btn" id="liveX">やめる</button></div><p id="liveP"></p><div class="btns" id="liveB"></div></div>
 <div id="toast" role="status"></div>
 
 <script>const $=s=>document.querySelector(s), DAY=864e5;
@@ -406,7 +419,7 @@ const shortcutUrl=text=>'shortcuts://run-shortcut?name='+encodeURIComponent(scNa
 function open_(u){location.href=u}
 // 話す前の最新を覚えておき、戻ったら新しい文を下書きへ渡す
 let wait=null;
-function speak(){wait=page=='write'?{id:H[0]&&H[0].id,at:Date.now()}:null;open_(shortcutUrl())}
+function viaShortcut(){wait=page=='write'?{id:H[0]&&H[0].id,at:Date.now()}:null;open_(shortcutUrl())}
 async function arrive(){
   const w=wait;if(!w)return refresh();
   for(let i=0;i<6&&wait===w;i++){
@@ -417,6 +430,64 @@ async function arrive(){
   if(wait===w)wait=null;
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ========== 話す：この画面で聞き取る ========== */
+// mic：here＝この画面、sc＝ショートカット。until は、使えなかったので自動で切りかえた印（30日たったら、また試す）
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const how=()=>{const m=get('syvoice3.mic',null);return !SR?'sc':m&&m.m=='sc'&&!(m.until&&m.until<Date.now())?'sc':'here'};
+let L=null;
+const micLook=()=>{const m=$('#mic');m.classList.toggle('on',!!(L&&L.on));m.replaceChildren(icon(L&&L.on?'stop':'micr'));m.setAttribute('aria-label',L&&L.on?'話し終える':'話す')};
+function live(state,title,text,btns){const v=$('#live');v.hidden=false;v.dataset.s=state;$('#liveT').textContent=title;const p=$('#liveP');p.textContent=text||'';p.className=state=='on'&&!(L&&said(L))?'soft':'';p.scrollTop=state=='on'?p.scrollHeight:0;
+  $('#liveX').textContent=state=='on'||state=='work'?'やめる':'閉じる';$('#liveB').replaceChildren(...(btns||[]).map(([n,f,main])=>{const b=el('button','btn'+(main?' main':''),n);b.type='button';b.onclick=f;return b}))}
+function closeLive(){const l=L;L=null;if(l&&l.rec){l.on=false;try{l.rec.abort()}catch(e){}}$('#live').hidden=true;micLook()}
+const said=l=>(l.done+l.now).trim();
+function speak(){
+  if(L&&L.on)return finish();if(L&&L.work)return;
+  if(how()=='sc')return viaShortcut();
+  if(!ready()){go('set');return toast('先に、住所と合言葉を入れてください')}
+  closeLive();const l=L={on:true,done:'',now:'',heard:false,fails:0};micLook();live('on','準備しています…','');hear(l)
+}
+function hear(l){
+  const rc=l.rec=new SR();rc.lang='ja-JP';rc.continuous=true;rc.interimResults=true;let err='';const t0=Date.now();
+  // 許可の窓を読んでいる間もあるので、返事がなくても勝手には切りかえず、ボタンを出す
+  const slow=l.heard?0:setTimeout(()=>{if(L===l&&l.on&&!l.heard&&l.rec===rc)live('on','まだ始まりません','マイクの許可を聞かれていたら「許可」を押してください。何も出ていなければ、ショートカットで話せます。',[['ショートカットで話す',()=>{toShortcut();closeLive();viaShortcut()},true]])},6000);
+  rc.onstart=()=>{if(L!==l||!l.on)return;l.heard=true;clearTimeout(slow);live('on','聞いています',said(l)||'話し終えたら、下の黒いボタンを押してください。')};
+  rc.onresult=e=>{if(L!==l)return;l.heard=true;clearTimeout(slow);l.fails=0;let a='';for(const x of e.results){const t=x[0].transcript;a=a.length>3&&t.startsWith(a)?t:a+t}l.now=a;if(l.on)live('on','聞いています',said(l))};
+  rc.onerror=e=>{err=e.error};
+  rc.onend=()=>{clearTimeout(slow);if(L!==l||l.rec!==rc)return;l.done+=l.now;l.now='';
+    if(!l.on)return l.ended&&l.ended();
+    if(err=='service-not-allowed'||err=='language-not-supported')return noHere(l);
+    if(err=='not-allowed')return said(l)?finish():stopWith('マイクが使えません','iPhoneの「設定」でマイクと音声認識を許可すると、ここで話せます。ショートカットなら、このまま話せます。');
+    if(err=='audio-capture')return said(l)?finish():stopWith('マイクの音が入りません','ほかのアプリがマイクを使っていないか確かめて、もう一度押してください。');
+    if(err=='network')return said(l)?finish():stopWith('つながりませんでした','電波を確かめて、もう一度押してください。');
+    if(document.visibilityState!='visible')return said(l)?finish():closeLive();
+    // 黙っている間に切れたら、つづきを聞く
+    if(Date.now()-t0<700&&++l.fails>4)return said(l)?finish():noHere(l);
+    setTimeout(()=>{if(L===l&&l.on)hear(l)},120)};
+  try{rc.start()}catch(e){clearTimeout(slow);l.rec=null;noHere(l)}
+}
+const toShortcut=()=>put('syvoice3.mic',{m:'sc',until:Date.now()+30*DAY});
+function stopWith(t,p){const l=L;if(l)l.on=false;L=null;if(l&&l.rec)try{l.rec.abort()}catch(e){}micLook();live('bad',t,p,[['ショートカットで話す',()=>{closeLive();viaShortcut()},true]])}
+function noHere(l){if(said(l))return finish();toShortcut();stopWith('この開き方では、ここで聞き取れません','今のiPhoneでは使えないようです。次からは、ショートカットが直接開きます。');showHow()}
+async function finish(){
+  const l=L;if(!l||!l.on)return;l.on=false;l.work=true;micLook();live('work','整えています…',said(l));
+  // 押したときにコピーの約束をしておく（iPhoneは、あとからのコピーを断るため）
+  let give;const made=new Promise(r=>give=r);let copied=Promise.resolve(false);
+  try{if(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write){const b=made.then(t=>{if(!t)throw new Error('空');return new Blob([t],{type:'text/plain'})});b.catch(()=>{});copied=navigator.clipboard.write([new ClipboardItem({'text/plain':b})]).then(()=>true,()=>false)}}catch(e){}
+  await new Promise(r=>{l.ended=r;try{l.rec.stop()}catch(e){r()}setTimeout(r,1500)});
+  const raw=said(l);if(L!==l)return give('');
+  if(!raw){give('');L=null;micLook();return live('bad','声が聞き取れませんでした','もう一度、青いボタンを押して話してください。')}
+  let text=raw,fix='[]',bad='';
+  if([...raw].length>20)try{const d=await call({mode:'voice_phone',text:raw},90000);if(!d.text)throw new Error('中つぎが古い版です。');text=d.text;fix=d.fix}catch(e){bad=e.message}
+  if(L!==l)return give('');
+  give(text);const ok=await Promise.race([copied,sleep(1500)]);if(L!==l)return;L=null;micLook();
+  live('done',bad?'整えられなかったので、話した文のままです':ok?'コピーしました':'できました',text,[[ok?'もう一度コピー':'コピー',()=>copy(text),!ok],['保護者へ',()=>{if(working)return;closeLive();toWrite(text);shape('parent')}],['下書きに入れる',()=>{closeLive();toWrite(text)},ok]]);
+  if(bad)toast(bad,null,null,5000);
+  try{const d=await call({mode:'phone_done',text,fix},60000);if(d.note)toast(d.note.replace(/\n/g,' '),null,null,4000);refresh();pullDic()}catch(e){toast('履歴に残せませんでした。'+e.message,null,null,5000)}
+}
+$('#liveX').onclick=closeLive;
+function showHow(){$('#how').value=how();$('#how').disabled=!SR}
+$('#how').onchange=e=>put('syvoice3.mic',{m:e.target.value});
 
 /* ========== 下書き：形を変え、空らんを埋めて、メールに渡す ========== */
 const SHAPES=[['構造的に','tidy'],['保護者へ','parent'],['箇条書き','list'],['短く','short'],['職員へ','staff'],['会議メモ','memo']];
@@ -479,7 +550,7 @@ $('#wsend').onclick=async()=>{if(!ready())return wmsg('先に、ホームの右�
 function toWrite(s){if(working)return;if(T.value.trim()&&whole()!==s)snap();const d=split(s);load({...d,src:'',form:''});wmsg('');go('write')}
 
 function draw(){errors();if(page=='write')scope();if(page=='home')home();if(page=='hist')hist();if(page=='dict')dict()}
-function go(p){page=p;document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!='p-'+p);document.querySelectorAll('.tab').forEach(b=>b.dataset.p==p?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));if(p=='hist')shown=60;if(p=='dict')pullDic();if(p=='set')signLoad();draw();scrollTo(0,0)}
+function go(p){page=p;document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!='p-'+p);document.querySelectorAll('.tab').forEach(b=>b.dataset.p==p?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));if(p=='hist')shown=60;if(p=='dict')pullDic();if(p=='set'){signLoad();showHow()}draw();scrollTo(0,0)}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>go(b.dataset.p));
 $('#qh').oninput=()=>{shown=60;hist()};$('#qd').oninput=dict;
 $('#mic').onclick=speak;$('#setBack').onclick=()=>go('home');$('#reload').onclick=()=>ready()?refresh():go('set');$('#toSet').onclick=$('#gearBtn').onclick=()=>go('set');
@@ -510,7 +581,7 @@ $('#sign').onchange=async e=>{const m=$('#signMsg');if(!ready())return m.textCon
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'){arrive();pullDic()}});
 go({his:'hist',hist:'hist',dic:'dict',dict:'dict',set:'set',write:'write'}[location.hash.slice(1)]||'home');
 refresh();if(page!='dict')pullDic();
-if(/[?&]rec=1\b/.test(location.search)){history.replaceState(null,'',location.pathname);speak()}
+if(/[?&]rec=1\b/.test(location.search)){history.replaceState(null,'',location.pathname);viaShortcut()}
 </script>
 </body>
 </html>
