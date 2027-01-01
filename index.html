@@ -1,1257 +1,414 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SY Voice">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#ffffff">
+<meta name="referrer" content="no-referrer">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
 <title>SY Voice</title>
 <!--
-  SY Voice ver1.3
-  声を録音して、Gemini で文字にするアプリです。
-  ・録音 → 文字にする → 自動でコピー
-  ・履歴（コピー・再生・再試行・音声の保存）
-  ・辞書（固有名詞を手で追加／自動で追加）
-  ・Notionに送る（文字だけを「SY Voice 中つぎ」(GAS) に送り、Claude で整えて Notion に残す。職場のパソコンは Notion で見る）
-  音声・履歴・辞書は、このブラウザの中だけに保存されます。
+  SY Voice ver2.2
+  ・話す：真ん中のマイクで iPhone・iPad のショートカット「SY Voice」を呼び出す（声→文字→Claude→コピー→Notion）
+  ・履歴：Notion の表「SY Voice Log」を、中つぎ（GAS ver1.4）から読む
+  ・辞書：中つぎに預けて iPhone と iPad でそろえ、「反映」でショートカットに渡す
 -->
 <style>
-:root{
-  --bg:#f5f6f8; --card:#ffffff; --text:#1f2328; --sub:#5b6470; --line:#e2e5e9;
-  --accent:#2563eb; --accent-weak:#e8efff; --red:#dc2626; --red-weak:#fdecec;
-  --green:#15803d; --green-weak:#e7f6ec; --orange:#b45309; --orange-weak:#fdf1e2;
-}
-@media (prefers-color-scheme: dark){
-  :root{
-    --bg:#111315; --card:#1b1e22; --text:#eceff3; --sub:#a3abb5; --line:#2d3238;
-    --accent:#5b8cff; --accent-weak:#1c2846; --red:#f05252; --red-weak:#3a1c1c;
-    --green:#4ade80; --green-weak:#15301f; --orange:#f5a524; --orange-weak:#3a2a12;
-  }
-}
+:root{color-scheme:light;--bg:#fff;--card:#f3f5f8;--raise:#e6eaf0;--line:#dce1e8;--ink:#14161a;--sub:#5a616d;--blue:#034694;--blue-ink:#034694;--h1:#cfdcec;--h2:#8badd6;--h3:#3a70b5;--h4:#034694;--r:20px;--pad:18px}
 *{box-sizing:border-box}
-html,body{margin:0}
-body{
-  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo",sans-serif;
-  background:var(--bg); color:var(--text); font-size:17px; line-height:1.65;
-  -webkit-text-size-adjust:100%; -webkit-tap-highlight-color:transparent;
-}
-header{
-  position:sticky; top:0; z-index:5; background:var(--bg);
-  padding:calc(env(safe-area-inset-top) + 10px) 16px 8px;
-}
-header .inner{max-width:720px; margin:0 auto; display:flex; align-items:baseline; gap:10px}
-header h1{font-size:22px; margin:0; letter-spacing:.02em}
-header .ver{font-size:13px; color:var(--sub)}
-main{max-width:720px; margin:0 auto; padding:6px 16px calc(100px + env(safe-area-inset-bottom))}
-.panel{display:none}
-.panel.active{display:block}
-h2{font-size:19px; margin:4px 0 10px}
-h3{font-size:17px; margin:0 0 8px}
-.card{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:14px}
-.sub{color:var(--sub); font-size:15px}
-.small{font-size:14px}
-.hidden{display:none !important}
-ol.steps{margin:6px 0 0; padding-left:1.5em}
-ol.steps li{margin:2px 0}
-a{color:var(--accent)}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--blue-ink);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+main{max-width:600px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 136px)}
+section[hidden],[hidden]{display:none!important}
+h1{font-size:30px;line-height:1.25;font-weight:700;margin:0 0 18px}
+h2{font-size:14px;font-weight:600;color:var(--sub);margin:26px 2px 8px}
+.card{background:var(--card);border-radius:var(--r);padding:var(--pad)}
+.card+.card{margin-top:12px}
 
-/* ボタン */
-.btn{
-  font:inherit; font-size:16px; padding:9px 16px; min-height:44px; border-radius:12px;
-  border:1px solid var(--line); background:var(--card); color:var(--text); cursor:pointer;
-  display:inline-flex; align-items:center; gap:6px; justify-content:center;
-}
-.btn:active{transform:translateY(1px)}
-.btn:disabled{opacity:.45; cursor:default}
-.btn.primary{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700}
-.btn.danger{color:var(--red)}
-.btn.small{font-size:15px; padding:6px 12px; min-height:38px}
-.btn svg{width:18px; height:18px; flex:none}
-.btns{display:flex; flex-wrap:wrap; gap:8px}
+/* ホーム */
+#homeGrid .card:first-child{background:var(--blue);color:#fff}
+#homeGrid .card:first-child .when{color:#d3e2f5}
+#homeGrid .card:first-child .btn{background:#fff;color:var(--blue)}
+.latest{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 16px;font-size:17px;line-height:1.75}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.when{color:var(--sub);font-size:14px}
+.btn{flex:none;white-space:nowrap;min-height:44px;padding:0 18px;border-radius:22px;background:var(--raise);font-size:15px;font-weight:600}
+.btn.main{background:var(--blue);color:#fff}
+.btn:active,.item>button:active{opacity:.7}
+.stats{display:flex;justify-content:space-between;gap:12px}
+.stats b{display:block;white-space:nowrap;font-size:26px;line-height:1.2;font-weight:700}
+.stats small{font-size:14px;font-weight:600;margin-left:2px}
+.stats span{color:var(--sub);font-size:13px}
+.map{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,1fr);grid-auto-columns:1fr;gap:4px;margin-top:20px}
+.map i{aspect-ratio:1;border-radius:4px;background:var(--raise)}
+.map i.l1{background:var(--h1)}.map i.l2{background:var(--h2)}.map i.l3{background:var(--h3)}.map i.l4{background:var(--h4)}
+.map i.none{background:none}
+.months{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;margin-top:6px;height:18px;color:var(--sub);font-size:12px;line-height:18px}
+.months span{width:0;white-space:nowrap}
 
-/* 入力 */
-input[type=text],input[type=password],input[type=search],textarea,select{
-  font:inherit; font-size:17px; width:100%; padding:10px 12px; border-radius:12px;
-  border:1px solid var(--line); background:var(--bg); color:var(--text);
-}
-textarea{min-height:110px; resize:vertical}
-label.field{display:block; margin:10px 0 4px; font-weight:700; font-size:15px}
-.row{display:flex; gap:8px; align-items:center}
-.row > input{flex:1}
+/* 検索 */
+.search{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:0 14px;height:48px}
+.search svg{flex:none;width:20px;height:20px;color:var(--sub)}
+.search input{flex:1;min-width:0;height:100%;background:none;border:0;outline:0}
+.search:focus-within{box-shadow:0 0 0 2px var(--blue)}
+input::placeholder{color:var(--sub);opacity:1}
 
-/* スイッチ */
-.switch{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-top:1px solid var(--line)}
-.switch:first-of-type{border-top:0}
-.switch .lbl b{display:block}
-.switch .lbl span{display:block; color:var(--sub); font-size:14px}
-.switch input{appearance:none; -webkit-appearance:none; flex:none; width:52px; height:32px; border-radius:16px; background:var(--line); position:relative; cursor:pointer; transition:background .2s}
-.switch input::after{content:""; position:absolute; top:3px; left:3px; width:26px; height:26px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.3); transition:left .2s}
-.switch input:checked{background:var(--green)}
-.switch input:checked::after{left:23px}
+/* 履歴・辞書の一覧 */
+.list{background:var(--card);border-radius:var(--r);overflow:hidden}
+.item+.item{border-top:1px solid var(--line)}
+.hist>button{display:block;width:100%;text-align:left;padding:14px var(--pad)}
+.used{color:var(--blue-ink);font-size:13px;margin-left:10px}
+.hist p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.hist p.fold{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
+.hist .more{width:auto;min-height:44px;padding:0 var(--pad) 6px;margin-top:-8px;color:var(--blue-ink);font-size:15px;font-weight:600}
+.word{display:flex;align-items:center;min-height:60px;padding:8px 6px 8px var(--pad)}
+.word div{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.4}
+.word small{display:block;color:var(--sub);font-size:13px}
+.del{width:44px;height:44px;color:var(--sub);display:grid;place-items:center;flex:none}
+.del svg{width:20px;height:20px}
+.empty{text-align:center;color:var(--sub);padding:56px 20px}
+.head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.head h1{margin:0}
+.sync{color:var(--ink);display:flex;align-items:center;justify-content:space-between;gap:12px;background:#e0eaf6;border-radius:var(--r);padding:12px 12px 12px var(--pad);margin-top:12px;font-size:15px;line-height:1.5}
 
-/* 録音 */
-.recwrap{display:flex; flex-direction:column; align-items:center; text-align:center; padding:18px 8px 8px}
-.recbtn{
-  width:176px; height:176px; border-radius:50%; border:0; cursor:pointer;
-  background:var(--accent); color:#fff; font:inherit; font-size:19px; font-weight:700;
-  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
-  box-shadow:0 8px 24px rgba(37,99,235,.35); transition:background .2s, transform .1s;
-}
-.recbtn svg{width:64px; height:64px}
-.recbtn:active{transform:scale(.97)}
-.recbtn.recording{background:var(--red); box-shadow:0 0 0 0 rgba(220,38,38,.5); animation:pulse 1.6s infinite}
-.recbtn.busy{background:var(--sub); box-shadow:none; cursor:default}
-@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(220,38,38,.45)}70%{box-shadow:0 0 0 22px rgba(220,38,38,0)}100%{box-shadow:0 0 0 0 rgba(220,38,38,0)}}
-.status{margin-top:14px; font-size:17px; min-height:1.6em}
-.timer{font-variant-numeric:tabular-nums; font-size:28px; font-weight:700; margin-top:4px; min-height:1.3em}
-.meter{width:220px; height:8px; border-radius:4px; background:var(--line); overflow:hidden; margin-top:8px}
-.meter i{display:block; height:100%; width:0; background:var(--red); transition:width .08s}
-.spin{width:56px; height:56px; border-radius:50%; border:6px solid rgba(255,255,255,.35); border-top-color:#fff; animation:spin 1s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-.result{white-space:pre-wrap; word-break:break-word; font-size:18px; line-height:1.8; min-height:2em; -webkit-user-select:text; user-select:text}
-.note{border-radius:12px; padding:10px 12px; font-size:15px; margin-top:10px; white-space:pre-wrap; word-break:break-word}
-.note.err{background:var(--red-weak); color:var(--red)}
-.note.ok{background:var(--green-weak); color:var(--green)}
-.note.info{background:var(--accent-weak); color:var(--accent)}
-.kbd{font-size:13px; color:var(--sub); margin-top:8px}
-
-/* 履歴 */
-.hcard{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; margin-bottom:12px}
-.hmeta{font-size:14px; color:var(--sub); display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:6px}
-.htext{white-space:pre-wrap; word-break:break-word; margin-bottom:10px; -webkit-user-select:text; user-select:text}
-.htext.wait{color:var(--sub)}
-.htext.fail{color:var(--red); font-size:15px}
-.badge{font-size:12px; font-weight:700; padding:2px 8px; border-radius:999px; background:var(--line); color:var(--sub)}
-.badge.auto{background:var(--orange-weak); color:var(--orange)}
-.badge.manual{background:var(--accent-weak); color:var(--accent)}
-.badge.fail{background:var(--red-weak); color:var(--red)}
-.badge.wait{background:var(--accent-weak); color:var(--accent)}
-.badge.ok{background:var(--green-weak); color:var(--green)}
-.htext.raw{color:var(--sub); font-size:15px; border-left:3px solid var(--line); padding-left:10px}
-.empty{text-align:center; color:var(--sub); padding:30px 10px}
-
-/* 辞書 */
-.term{display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--line)}
-.term:first-child{border-top:0}
-.term .w{flex:1; min-width:0}
-.term .w b{font-size:17px; word-break:break-all}
-.term .w span{display:block; color:var(--sub); font-size:13px}
-.chips{display:flex; gap:6px; margin:4px 0 8px; flex-wrap:wrap}
-.chip{font:inherit; font-size:14px; padding:4px 12px; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--text); cursor:pointer}
-.chip.on{background:var(--accent); border-color:var(--accent); color:#fff}
+/* 設定 */
+.field{display:block;padding:12px var(--pad)}
+.field span{display:block;color:var(--sub);font-size:13px}
+.field input{width:100%;height:32px;background:none;border:0;outline:0;text-overflow:ellipsis}
+.item:focus-within{background:var(--raise)}
+.note{color:var(--sub);font-size:14px;margin:8px 2px 14px}
 
 /* 下のタブ */
-.tabbar{
-  position:fixed; left:0; right:0; bottom:0; z-index:10; display:flex; justify-content:center;
-  background:var(--card); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom);
-}
-.tabbar .in{display:flex; width:100%; max-width:720px}
-.tabbar button{
-  flex:1; border:0; background:none; font:inherit; font-size:13px; color:var(--sub);
-  padding:8px 0 6px; display:flex; flex-direction:column; align-items:center; gap:2px; cursor:pointer;
-}
-.tabbar button svg{width:26px; height:26px}
-.tabbar button.active{color:var(--accent); font-weight:700}
+.dock{position:fixed;left:0;right:0;bottom:0;padding:24px 14px calc(env(safe-area-inset-bottom) + 12px);background:linear-gradient(transparent,var(--bg) 55%);pointer-events:none;z-index:5}
+.dock nav{pointer-events:auto;max-width:440px;height:68px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr 84px 1fr 1fr;align-items:center;background:#fff;border-radius:34px;padding:0 8px;box-shadow:0 0 0 1px var(--line),0 8px 26px #14161a24}
+.tab{height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--sub);font-size:12px;line-height:1.3;border-radius:26px}
+.tab svg{width:24px;height:24px}
+.tab[aria-current]{color:var(--blue);font-weight:600}
+.mic{width:76px;height:76px;margin:-20px auto 0;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;box-shadow:0 0 0 6px var(--bg),0 8px 20px #03469459;transition:transform .12s}
+.mic svg{width:32px;height:32px}
+.mic:active{transform:scale(.94)}
 
-/* お知らせ */
-#toast{
-  position:fixed; left:50%; bottom:calc(84px + env(safe-area-inset-bottom)); transform:translateX(-50%) translateY(20px);
-  background:#222; color:#fff; padding:10px 18px; border-radius:14px; font-size:15px; max-width:88vw;
-  opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; z-index:20; text-align:center;
+/* 追加のシートとお知らせ */
+dialog{border:0;padding:0;color:var(--ink);background:#fff;width:100%;max-width:600px;margin:auto auto 0;border-radius:28px 28px 0 0}
+dialog::backdrop{background:#14161a80}
+dialog form{padding:24px 20px calc(env(safe-area-inset-bottom) + 20px)}
+dialog h3{margin:0 0 16px;font-size:20px}
+dialog label{display:block;font-size:14px;color:var(--sub);margin-bottom:14px}
+dialog input{display:block;width:100%;height:50px;margin-top:4px;padding:0 14px;border-radius:14px;border:0;background:var(--raise);color:var(--ink);font-size:17px}
+#werr{margin:0 0 14px;color:#b3260f;font-size:15px}#werr:empty{display:none}
+dialog .row .btn{flex:1;min-height:50px;border-radius:25px}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 124px);transform:translate(-50%,10px);background:var(--ink);color:#fff;border-radius:22px;padding:10px 18px;font-size:15px;font-weight:600;opacity:0;transition:.18s;pointer-events:none;z-index:9;display:flex;gap:14px;max-width:calc(100% - 32px);width:max-content}
+#toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#toast button{color:#a9cbf2;font-weight:700;white-space:nowrap}
+.err{background:#fdece8;color:#8f1f0c;border-radius:var(--r);padding:12px 12px 12px var(--pad);display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:15px;line-height:1.5;margin-bottom:12px;overflow-wrap:anywhere}
+.err .btn{flex:none}
+.icon{width:44px;height:44px;border-radius:50%;background:var(--card);display:grid;place-items:center;color:var(--sub)}
+.icon svg{width:22px;height:22px}
+.icon[aria-busy=true] svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+.setup p{margin:0 0 14px}
+#recent{display:none}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+@media (hover:hover){.btn:hover{filter:brightness(1.12)}.tab:hover{color:var(--ink)}.hist>button:hover{background:#eaeef4}}
+
+/* iPad：下のタブを左のたて並びにする */
+@media (min-width:700px) and (min-height:560px){
+  body{font-size:17px}
+  main{max-width:888px;padding:calc(env(safe-area-inset-top) + 36px) 32px 48px 136px}
+  h1{font-size:36px}
+  .dock{top:0;right:auto;width:120px;padding:0 0 0 calc(env(safe-area-inset-left) + 20px);display:flex;align-items:center;background:none}
+  .dock nav{width:84px;height:auto;margin:0;padding:10px 0;border-radius:42px;grid-template-columns:none;grid-auto-rows:auto;justify-items:center;gap:8px}
+  .tab{width:68px;height:64px}
+  .mic{margin:4px 0}
+  .latest{-webkit-line-clamp:10;font-size:19px}
+  .hist p.fold{-webkit-line-clamp:8}
+  #recent{display:block}
+  .map{max-width:560px}.months{max-width:560px}
+  dialog{margin:auto;max-width:440px;border-radius:28px}
+  dialog form{padding:28px}
+  #toast{bottom:36px;left:calc(50% + 52px)}
 }
-#toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+/* iPad 横向き：ホームと辞書を2列に */
+@media (min-width:1000px) and (min-height:560px){
+  main{max-width:1180px}
+  #homeGrid{display:grid;grid-template-columns:1.25fr 1fr;gap:16px}
+  #homeGrid>.card:first-child{display:flex;flex-direction:column}#homeGrid>.card:first-child .row{margin-top:auto}
+  #homeGrid .card+.card{margin-top:0}
+  #p-hist,#p-set{max-width:800px}
+  #dict .list{display:grid;grid-template-columns:1fr 1fr;column-gap:1px;background:linear-gradient(var(--line),var(--line)) center/1px 100% no-repeat var(--card)}
+  #dict .item+.item{border-top:0}
+  #dict .item{border-bottom:1px solid var(--line)}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-
-<header><div class="inner"><h1>SY Voice</h1><span class="ver">声を文字に　ver1.3</span></div></header>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M5 18.5V6a2 2 0 0 1 2-2h12v13H6.5a1.5 1.5 0 0 0 0 3H19M9 8h6"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.5"/><circle cx="8" cy="16" r="2.5"/></symbol>
+<symbol id="micr" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></symbol>
+<symbol id="find" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></symbol>
+<symbol id="redo" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1M19 4v4h-4"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></symbol>
+</defs></svg>
 
 <main>
-
-<!-- ===== 録音 ===== -->
-<section class="panel active" id="tab-rec">
-  <div class="card note info hidden" id="needKey" style="margin-top:0">
-    <b>はじめに</b>：「設定」タブで、GeminiのAPIキー（Googleの合言葉）を入れてください。
-    <div style="margin-top:8px"><button class="btn small" data-goto="set">設定を開く</button></div>
-  </div>
-
+<section id="p-home">
+  <h1>SY Voice</h1>
+  <div class="err" data-err hidden></div>
+  <div class="card setup" id="setup" hidden><p>履歴を見るには、中つぎの住所と合言葉を入れてください。</p><button class="btn main" id="toSet">設定を開く</button></div>
+  <div id="homeGrid" hidden>
+  <div class="card"><p class="latest" id="latest"></p>
+    <div class="row"><span class="when num" id="latestWhen"></span><button class="btn main" id="latestCopy">コピー</button></div></div>
   <div class="card">
-    <div class="recwrap">
-      <button class="recbtn" id="recBtn" aria-label="録音"></button>
-      <div class="timer" id="timer"></div>
-      <div class="meter hidden" id="meter"><i id="meterBar"></i></div>
-      <div class="status" id="status"></div>
-      <div class="btns hidden" id="cancelWrap" style="margin-top:10px">
-        <button class="btn small danger" id="cancelBtn">やめる（保存しない）</button>
-      </div>
-      <div class="kbd" id="kbdHint">パソコンでは、スペースキーでも始める・止めるができます。</div>
-    </div>
+    <div class="stats"><div><b class="num" id="sCount"></b><span>今週の件数</span></div><div><b class="num" id="sChars"></b><span>今週の文字数</span></div><div><b class="num" id="sDays"></b><span>使った日</span></div></div>
+    <div class="map" id="map" role="img" aria-label="この18週間に使った日。明るいほど多い"></div>
+    <div class="months" id="months" aria-hidden="true"></div>
   </div>
-
-  <div class="card hidden" id="latestCard">
-    <h3>いま文字にしたもの</h3>
-    <div class="result" id="latestText"></div>
-    <div id="latestNote"></div>
-    <div class="btns" style="margin-top:12px">
-      <button class="btn primary" id="latestCopy">コピー</button>
-      <button class="btn hidden" id="latestRetry">再試行</button>
-    </div>
   </div>
+  <p class="empty" id="homeEmpty" hidden></p>
+  <div id="recent"></div>
 </section>
 
-<!-- ===== 履歴 ===== -->
-<section class="panel" id="tab-his">
-  <h2>履歴</h2>
-  <input type="search" id="hisSearch" placeholder="ことばでさがす" style="margin-bottom:12px">
-  <div id="hisList"></div>
+<section id="p-hist" hidden>
+  <div class="head"><h1>履歴</h1><button class="icon" id="reload" aria-label="新しくする"><svg><use href="#redo"/></svg></button></div>
+  <div class="err" data-err hidden></div>
+  <label class="search"><svg><use href="#find"/></svg><input id="qh" type="search" placeholder="履歴をさがす" aria-label="履歴をさがす"></label>
+  <div id="hist"></div>
 </section>
 
-<!-- ===== 辞書 ===== -->
-<section class="panel" id="tab-dic">
-  <h2>辞書（固有名詞）</h2>
-  <div class="card">
-    <h3>語句を追加する</h3>
-    <div class="sub small">人の名前・学校名・地名・商品名など、正しく書いてほしい語句を入れます。</div>
-    <label class="field" for="termWord">語句</label>
-    <input type="text" id="termWord" placeholder="例：〇〇中学校" autocomplete="off">
-    <label class="field" for="termReading">読み（なくてもかまいません）</label>
-    <input type="text" id="termReading" placeholder="例：まるまるちゅうがっこう" autocomplete="off">
-    <div class="btns" style="margin-top:12px"><button class="btn primary" id="termAdd">追加する</button></div>
-  </div>
-
-  <div class="card">
-    <div class="switch">
-      <div class="lbl"><b>自動で追加する</b><span>文字にしたとき、新しく出てきた固有名詞を辞書に入れます</span></div>
-      <input type="checkbox" id="optAutoAdd">
-    </div>
-    <div class="switch">
-      <div class="lbl"><b>人の名前も自動で追加する</b><span>オフのときは、人の名前は自動では入れません（手で追加はできます）</span></div>
-      <input type="checkbox" id="optAutoPeople">
-    </div>
-  </div>
-
-  <div class="card">
-    <h3 id="termCount">登録している語</h3>
-    <div class="chips" id="termFilter">
-      <button class="chip on" data-f="all">すべて</button>
-      <button class="chip" data-f="manual">手で追加</button>
-      <button class="chip" data-f="auto">自動</button>
-    </div>
-    <div id="termList"></div>
-    <div class="btns" style="margin-top:12px">
-      <button class="btn small danger" id="termClearAuto">自動で入った語をまとめて消す</button>
-    </div>
-  </div>
-
-  <div class="card">
-    <h3>ほかの機械と辞書を合わせる</h3>
-    <div class="sub small">iPhoneとパソコンの辞書は別々です。片方で「書き出す」→ もう片方の下の欄に貼り付けて「まとめて追加」を押します。</div>
-    <div class="btns" style="margin:10px 0"><button class="btn small" id="termExport">辞書を書き出す（コピー）</button></div>
-    <textarea id="termImportText" placeholder="1行に1語。読みをつけるときは「語句,よみ」"></textarea>
-    <div class="btns" style="margin-top:8px"><button class="btn small" id="termImport">まとめて追加</button></div>
-  </div>
+<section id="p-dict" hidden>
+  <div class="head"><h1>辞書</h1><button class="btn main" id="add">言葉を追加</button></div>
+  <label class="search"><svg><use href="#find"/></svg><input id="qd" type="search" placeholder="言葉か読みでさがす" aria-label="辞書をさがす"></label>
+  <div class="sync" id="sync" hidden><span>変更は、まだ音声入力に反映されていません</span><button class="btn main" id="syncBtn">反映</button></div>
+  <div id="dict" style="margin-top:12px"></div>
+  <p class="note" id="dictNote"></p>
 </section>
 
-<!-- ===== 設定 ===== -->
-<section class="panel" id="tab-set">
-  <h2>設定</h2>
-  <div class="card">
-    <h3>GeminiのAPIキー</h3>
-    <div id="keyState" class="sub"></div>
-    <ol class="steps sub small">
-      <li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> を開いて「APIキーを作成」を押す</li>
-      <li>できたキーをコピーして、下の欄に貼り付ける</li>
-      <li>「保存」を押す</li>
-    </ol>
-    <label class="field" for="keyInput">APIキー</label>
-    <input type="password" id="keyInput" placeholder="ここに貼り付け" autocomplete="off" spellcheck="false">
-    <div class="btns" style="margin-top:10px">
-      <button class="btn primary" id="keySave">保存</button>
-      <button class="btn danger" id="keyDel">消す</button>
-    </div>
-    <div class="sub small" style="margin-top:8px">キーはこのブラウザの中だけに保存されます。ほかの人の機械では使わないでください。</div>
+<section id="p-set" hidden>
+  <h1>設定</h1>
+  <h2>履歴と辞書</h2>
+  <div class="list">
+    <label class="field item"><span>中つぎの住所</span><input id="url" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec"></label>
+    <label class="field item"><span>合言葉</span><input id="key" type="password" autocomplete="off"></label>
   </div>
-
-  <div class="card">
-    <h3>使うモデル（Geminiの種類）</h3>
-    <div class="row">
-      <input type="text" id="modelInput" spellcheck="false" autocomplete="off">
-      <button class="btn small" id="modelSave">決める</button>
-    </div>
-    <div class="btns" style="margin-top:8px">
-      <button class="btn small" id="modelList">一覧から選ぶ</button>
-      <button class="btn small" id="modelReset">標準に戻す</button>
-    </div>
-    <select id="modelSelect" class="hidden" style="margin-top:8px"></select>
-    <div class="sub small" style="margin-top:6px">ふだんは標準（gemini-flash-latest）のままで大丈夫です。</div>
-  </div>
-
-  <div class="card">
-    <div class="switch">
-      <div class="lbl"><b>文を整える</b><span>「えー」「あのー」や言い直しを消して、句読点をつけます</span></div>
-      <input type="checkbox" id="optCleanup">
-    </div>
-    <div class="switch">
-      <div class="lbl"><b>自動でコピーする</b><span>文字にできたら、すぐ貼り付けられるようにコピーします</span></div>
-      <input type="checkbox" id="optAutoCopy">
-    </div>
-  </div>
-
-  <div class="card">
-    <h3>Claudeで整えてNotionに送る</h3>
-    <div class="sub small">文字にした文を「SY Voice 中つぎ」（Googleで動くしくみ）に送り、Claude がきれいに整えてから、Notion の表「SY Voice」に書き足します。整えた文は、ここの履歴とコピーにも使います。送るのは文字だけで、音声は送りません。</div>
-    <ol class="steps sub small">
-      <li>中つぎの住所（https://script.google.com/macros/s/…/exec）を下に貼り付ける</li>
-      <li>合言葉を入れて「保存」を押す</li>
-      <li>「ためしに送る」を押して、Notion に入ったか確かめる</li>
-    </ol>
-    <label class="field" for="pcUrlInput">中つぎの住所</label>
-    <input type="text" id="pcUrlInput" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false">
-    <label class="field" for="pcKeyInput" style="margin-top:8px">合言葉</label>
-    <input type="password" id="pcKeyInput" placeholder="決めてある合言葉" autocomplete="off" spellcheck="false">
-    <div class="btns" style="margin-top:10px">
-      <button class="btn primary" id="pcSave">保存</button>
-      <button class="btn" id="pcTest">ためしに送る</button>
-    </div>
-    <div id="pcMsg"></div>
-    <div class="switch" style="margin-top:10px">
-      <div class="lbl"><b>文字にできたら自動で送る</b><span>オフにしても、履歴の「Notionに送る」で1件ずつ送れます</span></div>
-      <input type="checkbox" id="optSendPc">
-    </div>
-  </div>
-
-  <div class="card">
-    <h3>整え方（Claude）</h3>
-    <label class="field" for="styleSelect">どのように整えるか</label>
-    <select id="styleSelect">
-      <option value="light">ほぼそのまま（言いよどみを消して、句読点を整えるだけ）</option>
-      <option value="clean">整える（読みやすい書き言葉にする）</option>
-      <option value="formal">文書（です・ます調のきちんとした文）</option>
-      <option value="list">箇条書き（要点を並べる）</option>
-    </select>
-    <label class="field" for="memoInput" style="margin-top:10px">自分の書き方メモ</label>
-    <textarea id="memoInput" rows="4" placeholder="例：学校名は「〇〇中」と書く／数字は半角で書く／生徒は「生徒A」のように書く"></textarea>
-    <div class="btns" style="margin-top:8px"><button class="btn small" id="memoSave">メモを保存</button></div>
-    <div class="sub small" style="margin-top:6px">辞書の語句も、毎回 Claude に渡して、その書き方を守るように頼みます。生徒の実名は書かないでください。</div>
-  </div>
-
-  <div class="card">
-    <h3>データ</h3>
-    <div class="sub small" id="usage"></div>
-    <div class="btns" style="margin-top:10px">
-      <button class="btn small danger" id="clearHistory">履歴と音声をすべて消す</button>
-    </div>
-  </div>
-  <div class="sub small" style="text-align:center">SY Voice ver1.3</div>
+  <p class="note" id="setMsg" role="status">履歴は、Notionの「SY Voice Log」から読みこみます。</p>
+  <div class="btns"><button class="btn main" id="check">保存して確かめる</button><button class="btn" id="reread">履歴を全部読み直す</button></div>
+  <h2>マイクボタン</h2>
+  <div class="list"><label class="field item"><span>呼び出すショートカットの名前</span><input id="scName" autocomplete="off"></label></div>
+  <h2>辞書の反映</h2>
+  <p class="note" style="margin-top:0">音声入力の書き方がそろわないときに押してください。</p>
+  <button class="btn" id="again">辞書をもう一度反映</button>
+  <p class="note" style="margin-top:28px">SY Voice ver2.2</p>
 </section>
-
 </main>
 
-<nav class="tabbar"><div class="in">
-  <button data-tab="rec" class="active">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M12 18v4"/></svg>録音</button>
-  <button data-tab="his">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>履歴</button>
-  <button data-tab="dic">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/></svg>辞書</button>
-  <button data-tab="set">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>設定</button>
-</div></nav>
+<div class="dock"><nav aria-label="画面の切りかえ">
+  <button class="tab" data-p="home"><svg><use href="#home"/></svg>ホーム</button>
+  <button class="tab" data-p="hist"><svg><use href="#clock"/></svg>履歴</button>
+  <button class="mic" id="mic" aria-label="話す"><svg><use href="#micr"/></svg></button>
+  <button class="tab" data-p="dict"><svg><use href="#book"/></svg>辞書</button>
+  <button class="tab" data-p="set"><svg><use href="#gear"/></svg>設定</button>
+</nav></div>
 
-<div id="toast" role="status" aria-live="polite"></div>
-<audio id="player" class="hidden"></audio>
+<dialog id="dlg" aria-labelledby="dlgT"><form method="dialog">
+  <h3 id="dlgT">言葉を追加</h3>
+  <label>言葉<input id="w" placeholder="例：MetaMoJi" aria-describedby="werr" autocomplete="off"></label>
+  <label>読み（なくてもよい）<input id="r" placeholder="例：メタモジ" autocomplete="off"></label>
+  <p id="werr" role="alert"></p>
+  <div class="row"><button type="button" class="btn" id="cancel">やめる</button><button class="btn main" id="save">追加</button></div>
+</form></dialog>
+<div id="toast" role="status"></div>
 
-<script>
-'use strict';
+<script>const $=s=>document.querySelector(s), DAY=864e5;
+document.querySelectorAll('symbol').forEach(s=>{for(const[k,v]of Object.entries({fill:'none',stroke:'currentColor','stroke-width':'1.9','stroke-linecap':'round','stroke-linejoin':'round'}))s.setAttribute(k,v)});
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function icon(id){const s=document.createElementNS('http://www.w3.org/2000/svg','svg'),u=document.createElementNS('http://www.w3.org/2000/svg','use');u.setAttribute('href','#'+id);s.append(u);return s}
 
-/* ========== 基本の設定 ========== */
-const VERSION = '1.3';
-const WAIT_SEC = 120;          // Geminiの答えを待つのは最長2分
-const DEFAULT_MODEL = 'gemini-flash-latest';
-const MAX_SEC = 360;           // 1回の録音は最長6分
-const LS = {
-  key: 'syvoice.apiKey', model: 'syvoice.model', cleanup: 'syvoice.cleanup',
-  autoCopy: 'syvoice.autoCopy', autoAdd: 'syvoice.autoAdd', autoPeople: 'syvoice.autoPeople',
-  terms: 'syvoice.terms',
-  pcUrl: 'syvoice.pcUrl', pcKey: 'syvoice.pcKey', sendPc: 'syvoice.sendPc',
-  style: 'syvoice.style', memo: 'syvoice.memo'
-};
-const STYLE_NAMES = { light: 'ほぼそのまま', clean: '整える', formal: '文書', list: '箇条書き' };
 
-const $ = (s, el = document) => el.querySelector(s);
-const getBool = (k, def) => { const v = localStorage.getItem(k); return v === null ? def : v === '1'; };
-const setBool = (k, b) => localStorage.setItem(k, b ? '1' : '0');
-const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const uid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
-  : 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const currentModel = () => (localStorage.getItem(LS.model) || '').trim() || DEFAULT_MODEL;
-const apiKey = () => (localStorage.getItem(LS.key) || '').trim();
+/* ========== 保存しておくもの ========== */
+const K={url:'syvoice.pcUrl',key:'syvoice.pcKey',oldTerms:'syvoice.terms',hist:'syvoice2.hist',dict:'syvoice2.dict',name:'syvoice2.shortcut'};
+const MAX_KEEP=1500, MAX_TERMS=300;
+const get=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
+const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const conf=()=>({url:localStorage.getItem(K.url)||'',key:localStorage.getItem(K.key)||''});
+const ready=()=>{const c=conf();return !!(c.url&&c.key)};
+const okUrl=u=>/^https:\/\/script\.google\.com\/(a\/[^/]+\/)?macros\/s\/[\w-]+\/exec$/.test(u);
+const scName=()=>localStorage.getItem(K.name)||'SY Voice';
 
-let toastTimer = 0;
-function toast(msg, ms = 2600) {
-  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms);
+let H=get(K.hist,[]), loaded=H.length>0, busy=false, lastErr='', page='home';
+// 辞書：terms＝中身、rev＝中つぎの版、send＝中つぎにまだ送っていない
+//       n＝この機械で直した回数、handed＝ショートカットに渡したときの n、applied＝渡した版、tell＝それを中つぎに知らせる
+let dic=get(K.dict,null);
+if(!dic){const o=get(K.oldTerms,[]);const t=(Array.isArray(o)?o:[]).map(x=>({w:String(x&&x.w||'').trim(),r:String(x&&x.r||'').trim()})).filter(x=>x.w);dic={terms:t,rev:0,send:t.length>0,n:0}}
+const saveDic=()=>put(K.dict,dic);
+const needApply=()=>ready()&&!dic.send?dic.rev>(dic.applied||0):dic.handed==null?dic.terms.length>0||dic.n>0:dic.n!==dic.handed;
+
+/* ========== 中つぎ ========== */
+async function call(body){
+  const c=conf(), ac=new AbortController(), tm=setTimeout(()=>ac.abort(),40000);
+  try{
+    const res=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,key:c.key}),signal:ac.signal});
+    let d;try{d=await res.json()}catch(e){throw new Error('中つぎの返事が読めませんでした。住所を確かめてください。')}
+    if(!d.ok)throw new Error(d.error||'中つぎでエラーが出ました。');
+    return d;
+  }catch(e){
+    if(e.name=='AbortError')throw new Error('時間がかかりすぎました。もう一度試してください。');
+    if(e instanceof TypeError)throw new Error('つながりませんでした。電波と、中つぎの住所を確かめてください。');
+    throw e;
+  }finally{clearTimeout(tm)}
 }
-
-/* ========== 保存場所（IndexedDB：履歴と音声） ========== */
-let dbPromise = null;
-function openDB() {
-  if (!dbPromise) dbPromise = new Promise((res, rej) => {
-    const r = indexedDB.open('syvoice', 1);
-    r.onupgradeneeded = () => {
-      const d = r.result;
-      if (!d.objectStoreNames.contains('history')) d.createObjectStore('history', { keyPath: 'id' });
-      if (!d.objectStoreNames.contains('audio')) d.createObjectStore('audio');
-    };
-    r.onsuccess = () => res(r.result);
-    r.onerror = () => rej(r.error);
-  });
-  return dbPromise;
-}
-async function dbDo(store, mode, fn) {
-  const d = await openDB();
-  return new Promise((res, rej) => {
-    const t = d.transaction(store, mode);
-    const req = fn(t.objectStore(store));
-    t.oncomplete = () => res(req ? req.result : undefined);
-    t.onerror = () => rej(t.error);
-    t.onabort = () => rej(t.error);
-  });
-}
-const idb = {
-  get: (st, k) => dbDo(st, 'readonly', s => s.get(k)),
-  all: st => dbDo(st, 'readonly', s => s.getAll()),
-  put: (st, v, k) => dbDo(st, 'readwrite', s => k === undefined ? s.put(v) : s.put(v, k)),
-  del: (st, k) => dbDo(st, 'readwrite', s => s.delete(k)),
-  clear: st => dbDo(st, 'readwrite', s => s.clear()),
-};
-
-let hist = [];   // 新しい順
-
-/* ========== 辞書 ========== */
-let terms = [];
-function loadTerms() { try { terms = JSON.parse(localStorage.getItem(LS.terms) || '[]'); } catch (e) { terms = []; } }
-function saveTerms() { localStorage.setItem(LS.terms, JSON.stringify(terms)); renderTerms(); }
-const normWord = s => String(s).normalize('NFKC').trim().toLowerCase();
-function addTerm(word, reading, auto) {
-  word = String(word || '').trim(); reading = String(reading || '').trim();
-  if (!word) return false;
-  if (terms.some(t => normWord(t.word) === normWord(word))) return false;
-  terms.unshift({ id: uid(), word, reading, auto: !!auto, addedAt: Date.now() });
-  return true;
-}
-function okAutoWord(w) {
-  w = String(w || '').trim();
-  if (w.length < 2 || w.length > 40) return false;
-  if (/^[\d\s.,:：、。・\-]+$/.test(w)) return false;
-  return true;
-}
-
-/* ========== 録音 ========== */
-const rec = { state: 'idle', mr: null, stream: null, chunks: [], mime: '', start: 0, timer: 0, ac: null, raf: 0, clip: null };
-
-function pickMime() {
-  if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
-  return ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find(m => MediaRecorder.isTypeSupported(m)) || '';
-}
-
-function micErrorMessage(e) {
-  const n = e && e.name;
-  if (n === 'NotAllowedError' || n === 'SecurityError') {
-    return isIOS
-      ? 'マイクが許可されていません。iPhoneの「設定」→「アプリ」→「Safari」→「マイク」を「確認」か「許可」にして、このページを開き直してください。'
-      : 'マイクが許可されていません。アドレスバーの左のマークを押して、マイクを「許可」にしてから、もう一度押してください。';
-  }
-  if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'マイクが見つかりません。マイクがつながっているか確かめてください。';
-  if (n === 'NotReadableError') return 'マイクをほかのアプリが使っているようです。ほかのアプリを閉じてから、もう一度押してください。';
-  return 'マイクを使い始められませんでした（' + (n || e) + '）。';
-}
-
-function ensureAudioContext() {
-  // iPhone では、ボタンを押したその場で作らないと音が取れないため、ここで作る
-  try {
-    if (!rec.ac || rec.ac.state === 'closed') {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) rec.ac = new AC();
+async function refresh(all){
+  if(!ready()||busy)return;
+  busy=true;showBusy();
+  try{
+    const had=new Set(all?[]:H.map(h=>h.id));let got=[],cur=null,hit=false;
+    for(let i=0;i<15;i++){
+      const d=await call({mode:'history',cursor:cur});
+      if(!Array.isArray(d.items))throw new Error('中つぎが古い版です。ver1.3にしてください。');
+      got=got.concat(d.items);cur=d.next;hit=d.items.some(x=>had.has(x.id));
+      if(!cur||hit)break;
     }
-    if (rec.ac && rec.ac.state === 'suspended') rec.ac.resume();
-  } catch (e) { rec.ac = null; }
+    // 読んだ範囲は新しい中身に入れかえ、それより古い分は前に読んだものを残す
+    if(cur&&hit){const ids=new Set(got.map(x=>x.id)),old=got[got.length-1].t;got=got.concat(H.filter(h=>h.t<old&&!ids.has(h.id)))}
+    H=got.slice(0,MAX_KEEP);loaded=true;put(K.hist,H);lastErr='';
+  }catch(e){lastErr=e.message}
+  busy=false;showBusy();draw();
 }
+function showBusy(){$('#reload').setAttribute('aria-busy',busy)}
 
-async function startRec() {
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
-    showStatusError('このブラウザでは録音できません。iPhoneはSafari、パソコンはChromeかEdgeで開いてください。');
-    return;
-  }
-  ensureAudioContext();
-  setRecState('starting');
-  try {
-    rec.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-  } catch (e) {
-    setRecState('idle'); showStatusError(micErrorMessage(e)); return;
-  }
-  rec.mime = pickMime();
-  try { rec.mr = rec.mime ? new MediaRecorder(rec.stream, { mimeType: rec.mime }) : new MediaRecorder(rec.stream); }
-  catch (e) { rec.mr = new MediaRecorder(rec.stream); }
-  rec.chunks = [];
-  rec.mr.ondataavailable = ev => { if (ev.data && ev.data.size) rec.chunks.push(ev.data); };
-  rec.mr.start(1000);
-  rec.start = Date.now();
-  startMeter();
-  rec.timer = setInterval(() => {
-    const sec = (Date.now() - rec.start) / 1000;
-    $('#timer').textContent = fmtDur(sec);
-    if (sec >= MAX_SEC) { toast('6分たったので止めました'); stopRec(); }
-  }, 200);
-  setRecState('recording');
+let timer;
+function toast(msg,label,fn){const t=$('#toast');t.replaceChildren(el('span','',msg));if(label){const b=el('button','',label);b.onclick=()=>{fn();t.classList.remove('on')};t.append(b)}t.classList.add('on');clearTimeout(timer);timer=setTimeout(()=>t.classList.remove('on'),label?5000:2200)}
+async function copy(s){try{await navigator.clipboard.writeText(s)}catch(e){const a=el('textarea');a.value=s;a.style.cssText='position:fixed;opacity:0';document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();if(!ok)return toast('コピーできませんでした')}toast('コピーしました');return true}
+const hm=t=>t.getHours()+':'+String(t.getMinutes()).padStart(2,'0');
+function dayName(t){const a=new Date(t);a.setHours(0,0,0,0);const b=new Date();b.setHours(0,0,0,0);const n=Math.round((b-a)/DAY);return n==0?'今日':n==1?'昨日':(t.getMonth()+1)+'月'+t.getDate()+'日（'+'日月火水木金土'[t.getDay()]+'）'}
+
+
+/* コピーして、Notion の「使った」に印をつける */
+async function use(h,when){
+  if(!await copy(h.s)||h.u||!ready())return;
+  h.u=true;put(K.hist,H);if(when)when.append(el('span','used','使った'));
+  try{await call({mode:'used',id:h.id,on:true})}catch(e){h.u=false;put(K.hist,H);const m=when&&when.querySelector('.used');if(m)m.remove();toast('コピーしました（「使った」の印はつきませんでした）')}
 }
-
-function startMeter() {
-  const bar = $('#meterBar');
-  if (!rec.ac || !rec.stream) return;
-  try {
-    const src = rec.ac.createMediaStreamSource(rec.stream);
-    const an = rec.ac.createAnalyser(); an.fftSize = 1024; src.connect(an);
-    const data = new Float32Array(an.fftSize);
-    const loop = () => {
-      an.getFloatTimeDomainData(data);
-      let sum = 0; for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
-      const rms = Math.sqrt(sum / data.length);
-      bar.style.width = Math.min(100, Math.round(rms * 400)) + '%';
-      rec.raf = requestAnimationFrame(loop);
-    };
-    loop();
-  } catch (e) { /* メーターが出なくても録音はできる */ }
+function item(h){
+  const it=el('div','item hist'),b=el('button'),p=el('p','fold',h.s);
+  b.append(el('span','when num',hm(new Date(h.t))),p);if(h.u)b.firstChild.append(el('span','used','使った'));b.onclick=()=>use(h,b.firstChild);it.append(b);
+  requestAnimationFrame(()=>{if(p.scrollHeight>p.clientHeight+2){const m=el('button','more','続きを見る');m.onclick=()=>{m.textContent=p.classList.toggle('fold')?'続きを見る':'たたむ'};it.append(m)}});
+  return it;
 }
+function days(box,list){let day='',l;for(const h of list){const n=dayName(new Date(h.t));if(n!=day){day=n;box.append(el('h2','',n));l=el('div','list');box.append(l)}l.append(item(h))}}
+function errors(){document.querySelectorAll('[data-err]').forEach(e=>{e.hidden=!lastErr;e.replaceChildren(el('span','',lastErr));const b=el('button','btn','もう一度');b.onclick=()=>refresh();e.append(b)})}
+const waiting=()=>busy||(!loaded&&!lastErr)?'読みこんでいます…':lastErr?'':'まだ記録がありません。下のマイクを押して話してみてください。'.replace('下の',matchMedia('(min-width:700px) and (min-height:560px)').matches?'左の':'下の');
 
-function releaseMic() {
-  cancelAnimationFrame(rec.raf); clearInterval(rec.timer);
-  $('#meterBar').style.width = '0';
-  if (rec.stream) rec.stream.getTracks().forEach(t => t.stop());
-  rec.stream = null;
+function home(){
+  $('#setup').hidden=ready();$('#homeGrid').hidden=!H.length;
+  const e=$('#homeEmpty');e.hidden=!ready()||H.length>0;e.textContent=waiting();
+  $('#recent').replaceChildren();if(!H.length)return;
+  $('#latest').textContent=H[0].s;const lt=new Date(H[0].t);$('#latestWhen').textContent=dayName(lt)+' '+hm(lt);$('#latestCopy').onclick=()=>use(H[0]);
+  const unit=(id,n,u)=>{$(id).replaceChildren(String(n),el('small','',u))};
+  const now=new Date();now.setHours(0,0,0,0);const W=18,start=new Date(now);start.setDate(start.getDate()-now.getDay()-(W-1)*7);
+  const sun=new Date(now);sun.setDate(sun.getDate()-now.getDay());const week=H.filter(h=>h.t>=+sun);
+  const cnt={};for(const h of H){const k=new Date(h.t).toDateString();cnt[k]=(cnt[k]||0)+1}
+  let used=0,prev=-1;$('#map').replaceChildren();$('#months').replaceChildren();
+  for(let i=0;i<W*7;i++){const d=new Date(start);d.setDate(d.getDate()+i);const c=el('i');
+    if(d>now)c.className='none';else{const n=cnt[d.toDateString()]||0;if(n){used++;c.className='l'+(n>6?4:n>3?3:n>1?2:1)}}$('#map').append(c);
+    if(i%7==0){const m=d.getMonth();$('#months').append(el('span','',m!=prev&&(i||d.getDate()<15)?(m+1)+'月':''));prev=m}}
+  unit('#sCount',week.length,'件');unit('#sChars',week.reduce((a,h)=>a+[...h.s].length,0).toLocaleString(),'字');unit('#sDays',used,'日');
+  days($('#recent'),H.slice(1,6));
 }
-
-/* ボタンを押したその場でコピーの予約をする（iPhoneは、あとからだとコピーできないため） */
-function reserveClipboard() {
-  let resolve, reject;
-  const p = new Promise((a, b) => { resolve = a; reject = b; });
-  p.catch(() => {});
-  let writeP = null;
-  if (getBool(LS.autoCopy, true) && window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
-    try {
-      const item = new ClipboardItem({ 'text/plain': p.then(t => new Blob([t], { type: 'text/plain' })) });
-      writeP = navigator.clipboard.write([item]).then(() => true, () => false);
-    } catch (e) { writeP = null; }
-  }
-  return { resolve, reject, writeP };
+let shown=60;
+function hist(){
+  const q=$('#qh').value.trim().toLowerCase(),box=$('#hist');box.replaceChildren();
+  if(!ready()&&!H.length)return box.append(el('p','empty','設定で、中つぎの住所と合言葉を入れてください。'));
+  if(!H.length)return box.append(el('p','empty',waiting()));
+  const hit=q?H.filter(h=>h.s.toLowerCase().includes(q)):H;
+  if(!hit.length)return box.append(el('p','empty','「'+$('#qh').value.trim()+'」は見つかりませんでした'));
+  days(box,hit.slice(0,shown));
+  if(hit.length>shown){const b=el('button','btn','もっと見る');b.style.cssText='display:block;margin:20px auto 0';b.onclick=()=>{shown+=60;hist()};box.append(b)}
 }
-
-function stopRec(cancel = false) {
-  if (rec.state !== 'recording') return;
-  const clip = cancel ? null : reserveClipboard();
-  const mr = rec.mr;
-  const stopped = new Promise(res => { mr.onstop = res; });
-  try { mr.stop(); } catch (e) {}
-  setRecState('saving');
-  (async () => {
-    await Promise.race([stopped, new Promise(r => setTimeout(r, 3000))]);
-    const dur = (Date.now() - rec.start) / 1000;
-    const blob = new Blob(rec.chunks, { type: mr.mimeType || rec.mime || 'audio/webm' });
-    releaseMic();
-    if (cancel) { setRecState('idle'); toast('録音をやめました'); return; }
-    if (dur < 0.7 || blob.size < 500) {
-      clip && clip.reject(); setRecState('idle'); toast('短すぎたので取り消しました'); return;
+function dict(){
+  const q=$('#qd').value.trim().toLowerCase(),box=$('#dict');box.replaceChildren();
+  $('#sync').hidden=!needApply();
+  $('#dictNote').textContent=dic.send&&ready()?'ほかの機械には、まだ送れていません。':'';
+  const hit=dic.terms.filter(d=>(d.w+d.r).toLowerCase().includes(q));
+  if(!hit.length)return box.append(el('p','empty',q?'「'+$('#qd').value.trim()+'」は見つかりませんでした':'よく使う言葉を追加すると、その書き方でそろえます'));
+  const l=el('div','list');box.append(l);
+  for(const d of hit){const it=el('div','item word'),t=el('div','',d.w);if(d.r)t.append(el('small','',d.r));const x=el('button','del');x.setAttribute('aria-label',d.w+'を削除');x.append(icon('x'));
+    x.onclick=()=>{const i=dic.terms.findIndex(y=>y.w==d.w);if(i<0)return;dic.terms.splice(i,1);changed();toast('「'+d.w+'」を削除しました','元に戻す',()=>{if(!dic.terms.some(y=>y.w==d.w))dic.terms.splice(i,0,d);changed()})};it.append(t,x);l.append(it)}
+}
+/* 辞書が変わったら、少し待って中つぎに送る */
+let dt,sending=false;
+function changed(){dic.send=true;dic.n=(dic.n||0)+1;saveDic();dict();clearTimeout(dt);dt=setTimeout(pushDic,900)}
+async function pushDic(){
+  if(!ready()||!dic.send||sending)return;
+  sending=true;const n=dic.n;
+  try{
+    let d=await call({mode:'dict_set',terms:dic.terms,base:dic.rev});
+    if(d.conflict){ // ほかの機械の変更と合わせる
+      const mine=new Set(dic.terms.map(x=>x.w));
+      dic.terms=dic.terms.concat(d.terms.filter(x=>!mine.has(x.w))).slice(0,MAX_TERMS);dic.rev=d.rev;dic.handed=-1;
+      d=await call({mode:'dict_set',terms:dic.terms,base:dic.rev});
+      if(d.conflict)throw new Error('');
     }
-    const item = { id: uid(), createdAt: Date.now(), duration: dur, mime: blob.type, text: '', status: 'transcribing', error: null, added: 0 };
-    try {
-      await idb.put('audio', blob, item.id);
-      await idb.put('history', item);
-    } catch (e) {
-      clip && clip.reject(); setRecState('idle');
-      showStatusError('音声を保存できませんでした。iPhoneの空き容量を確かめてください。'); return;
-    }
-    hist.unshift(item);
-    renderHistory();
-    latestId = item.id; showLatest(item);
-    setRecState('transcribing');
-    const r = await transcribeItem(item.id);
-    setRecState('idle');
-    if (r && r.status === 'done' && r.text) {
-      clip && clip.resolve(r.text);
-      await afterCopy(clip, r.text);
-    } else {
-      clip && clip.reject();
-    }
-  })();
+    dic.rev=d.rev;dic.applied=Math.max(dic.applied||0,d.applied||0);
+    if(dic.n===n){dic.send=false;if(dic.handed===n){dic.applied=dic.rev;dic.tell=true}}
+  }catch(e){}
+  sending=false;saveDic();if(page=='dict')dict();
+  if(dic.n!==n)pushDic();else tellApplied();
 }
+async function tellApplied(){if(!dic.tell||!ready())return;try{await call({mode:'dict_applied',rev:dic.applied});dic.tell=false;saveDic()}catch(e){}}
+async function pullDic(){
+  if(!ready())return;if(dic.send)return pushDic();await tellApplied();
+  const n=dic.n;
+  try{const d=await call({mode:'dict_get'});if(dic.n!==n||dic.send||!d.rev)return;if(d.rev!==dic.rev){dic.terms=d.terms;dic.rev=d.rev}dic.applied=Math.max(dic.applied||0,d.applied||0);saveDic();if(page=='dict')dict()}catch(e){}
+}
+const shortcutUrl=text=>'shortcuts://run-shortcut?name='+encodeURIComponent(scName())+(text==null?'':'&input=text&text='+encodeURIComponent(text));
+function open_(u){location.href=u}
+function speak(){open_(shortcutUrl())}
+function apply(){const t=dic.terms.map(d=>d.r?d.w+'（読み：'+d.r+'）':d.w).join('\n')||'（なし）';dic.handed=dic.n;if(!dic.send){dic.applied=dic.rev;dic.tell=true}saveDic();dict();open_(shortcutUrl(t));tellApplied()}
 
-async function afterCopy(clip, text) {
-  if (!getBool(LS.autoCopy, true)) return;
-  let ok = clip && clip.writeP ? await clip.writeP : false;
-  if (!ok) { try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {} }
-  if (ok) toast('コピーしました。使いたい場所に貼り付けてください。');
-  else toast('自動ではコピーできませんでした。「コピー」ボタンを押してください。', 3500);
-}
-
-function fmtDur(sec) { const s = Math.max(0, Math.round(sec)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
-
-const ICON_MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M12 18v4"/></svg>';
-const ICON_STOP = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
-
-function setRecState(s) {
-  rec.state = s;
-  const b = $('#recBtn'), st = $('#status');
-  b.classList.remove('recording', 'busy');
-  $('#meter').classList.toggle('hidden', s !== 'recording');
-  $('#cancelWrap').classList.toggle('hidden', s !== 'recording');
-  if (s === 'idle') {
-    b.innerHTML = ICON_MIC + '<span>押して話す</span>'; b.disabled = false;
-    st.textContent = 'ボタンを押して話してください。もう一度押すと止まります。';
-    $('#timer').textContent = '';
-  } else if (s === 'starting') {
-    b.innerHTML = '<div class="spin"></div>'; b.classList.add('busy'); b.disabled = true;
-    st.textContent = 'マイクの準備をしています…';
-  } else if (s === 'recording') {
-    b.innerHTML = ICON_STOP + '<span>止める</span>'; b.classList.add('recording'); b.disabled = false;
-    st.textContent = '録音中です。話し終わったらボタンを押してください。';
-    $('#timer').textContent = '0:00';
-  } else {
-    b.innerHTML = '<div class="spin"></div><span>文字にしています</span>'; b.classList.add('busy'); b.disabled = true;
-    st.textContent = s === 'saving' ? '音声を保存しています…' : 'Geminiで文字にしています…';
-  }
-}
-function showStatusError(msg) {
-  const st = $('#status');
-  st.innerHTML = '<div class="note err">' + esc(msg) + '</div>';
-}
-
-/* ========== 音声を小さな形（16kHz の WAV）に変える ========== */
-function decodeAudio(ctx, buf) {
-  return new Promise((res, rej) => {
-    const p = ctx.decodeAudioData(buf, res, rej);
-    if (p && p.then) p.then(res, rej);
-  });
-}
-async function toWav16k(blob) {
-  const AC = window.AudioContext || window.webkitAudioContext;
-  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-  if (!AC || !OAC) throw new Error('no audio context');
-  const ctx = new AC();
-  let audio;
-  try { audio = await decodeAudio(ctx, await blob.arrayBuffer()); }
-  finally { try { ctx.close(); } catch (e) {} }
-  const rate = 16000;
-  const len = Math.max(1, Math.ceil(audio.duration * rate));
-  const off = new OAC(1, len, rate);
-  const src = off.createBufferSource(); src.buffer = audio; src.connect(off.destination); src.start(0);
-  const out = await off.startRendering();
-  return encodeWav(out.getChannelData(0), rate);
-}
-function encodeWav(samples, rate) {
-  const buf = new ArrayBuffer(44 + samples.length * 2);
-  const v = new DataView(buf);
-  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
-  w(0, 'RIFF'); v.setUint32(4, 36 + samples.length * 2, true); w(8, 'WAVE');
-  w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
-  w(36, 'data'); v.setUint32(40, samples.length * 2, true);
-  let o = 44;
-  for (let i = 0; i < samples.length; i++, o += 2) {
-    const s = Math.max(-1, Math.min(1, samples[i]));
-    v.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7fff, true);
-  }
-  return new Blob([buf], { type: 'audio/wav' });
-}
-function blobToBase64(blob) {
-  return new Promise((res, rej) => {
-    const r = new FileReader();
-    r.onload = () => res(String(r.result).split(',')[1] || '');
-    r.onerror = () => rej(r.error);
-    r.readAsDataURL(blob);
-  });
-}
-const baseMime = t => (t || 'audio/webm').split(';')[0];
-
-/* ========== Gemini で文字にする ========== */
-function buildPrompt() {
-  const cleanup = getBool(LS.cleanup, true);
-  const people = getBool(LS.autoPeople, false);
-  const L = [
-    'あなたは音声入力の文字起こし係です。添付の音声を、文章として書き起こしてください。',
-    '',
-    '【ルール】',
-    '- 話した内容だけを書く。音声への返事・説明・要約・前置きは書かない。',
-    '- 日本語で話した部分は日本語で書く。英語で話した部分は英語のまま書く。',
-    cleanup
-      ? '- 「えー」「あのー」「えっと」などの言いよどみや、言い直す前の部分は取り除く。句読点をつけて読みやすくする。ただし、言葉や言い回しは変えない。'
-      : '- 話したとおりに書く。言いよどみも残す。句読点だけつける。',
-    '- 声が入っていない、または聞き取れないときは text を空にする。',
-  ];
-  const list = terms.slice(0, 500).map(t => t.reading ? t.word + '（読み：' + t.reading + '）' : t.word);
-  if (list.length) {
-    L.push('', '【辞書】次の語句が音声に出てきたら、必ずこの書き方で書く。', list.join('、'));
-  }
-  L.push('', '【proper_nouns】音声に出てきた固有名詞（' +
-    (people ? '人名・' : '') + '地名・学校や会社などの団体名・商品名・作品名・サービス名など）を、text に書いたとおりの表記で入れる。' +
-    (people ? '' : '人の名前は入れない。') + 'ふつうの言葉は入れない。なければ空の配列にする。');
-  return L.join('\n');
-}
-
-function apiErrorMessage(status, data, model) {
-  const msg = (data && data.error && data.error.message) || '';
-  return apiErrorBase(status, msg, model) + (msg ? '\n（Googleの説明：' + msg.slice(0, 200) + '）' : '');
-}
-function apiErrorBase(status, msg, model) {
-  if (status === 400 && /api key/i.test(msg)) return 'APIキーが正しくないようです。「設定」タブで入れ直してください。';
-  if (status === 401 || status === 403) return 'このAPIキーでは使えないようです。Google AI Studioでキーを確かめてください。';
-  if (status === 404) return 'モデル「' + model + '」が見つかりません。「設定」タブの「一覧から選ぶ」で選び直してください。';
-  if (status === 429) return '使える量の上限に達しました。少し待ってから「再試行」を押すか、Google AI Studioで支払いの設定を確かめてください。';
-  if (status === 413) return '音声が長すぎて送れませんでした。';
-  if (status >= 500) return 'Geminiの側でうまくいきませんでした。少し待ってから「再試行」を押してください。';
-  return 'Geminiからエラーが返りました（' + status + '）。';
-}
-
-// モデルごとの「考える時間」の指定（2.x の世代と 3 以降で書き方がちがう）
-function thinkingFor(model) {
-  const m = String(model).toLowerCase();
-  if (/gemini-(1\.|2\.0)/.test(m)) return null;                 // 考えないモデル
-  if (/gemini-2\.5/.test(m)) return /flash/.test(m) ? { thinkingBudget: 0 } : { thinkingBudget: 128 };
-  return { thinkingLevel: 'low' };                              // 3 以降・「latest」
-}
-async function callGemini(model, key, body) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), WAIT_SEC * 1000);
-  try {
-    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify(body),
-      signal: ctrl.signal
-    });
-    const data = await res.json().catch(() => null);
-    return { res, data };
-  } catch (e) {
-    if (e && e.name === 'AbortError') throw new Error('時間がかかりすぎました（' + (WAIT_SEC / 60) + '分）。少し待ってから「再試行」を押してください。');
-    throw new Error('Geminiにつながりませんでした。インターネットにつながっているか確かめてください（職場のネットワークでは止められていることがあります）。');
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function geminiTranscribe(blob) {
-  const key = apiKey();
-  if (!key) throw new Error('APIキーが入っていません。「設定」タブでGeminiのAPIキーを入れてください。');
-  let audio = blob, mime = baseMime(blob.type);
-  try { audio = await toWav16k(blob); mime = 'audio/wav'; } catch (e) { /* 変えられないときは元のまま送る */ }
-  const b64 = await blobToBase64(audio);
-  const model = currentModel();
-  const body = {
-    contents: [{ role: 'user', parts: [{ text: buildPrompt() }, { inline_data: { mime_type: mime, data: b64 } }] }],
-    generationConfig: {
-      maxOutputTokens: 16384,
-      responseMimeType: 'application/json',
-      responseSchema: {
-        type: 'OBJECT',
-        properties: { text: { type: 'STRING' }, proper_nouns: { type: 'ARRAY', items: { type: 'STRING' } } },
-        required: ['text', 'proper_nouns']
-      }
-    }
-  };
-  // 文字起こしは深く考えなくてよいので、考える時間を短くする（速くなる）
-  const think = thinkingFor(model);
-  if (think) body.generationConfig.thinkingConfig = think;
-  let { res, data } = await callGemini(model, key, body);
-  if (!res.ok && res.status === 400 && think && /think/i.test((data && data.error && data.error.message) || '')) {
-    // このモデルが「考える時間」の指定を受けつけないときは、指定なしでもう一度
-    delete body.generationConfig.thinkingConfig;
-    ({ res, data } = await callGemini(model, key, body));
-  }
-  if (!res.ok) throw new Error(apiErrorMessage(res.status, data, model));
-  if (data && data.promptFeedback && data.promptFeedback.blockReason) {
-    throw new Error('Geminiが文字にするのを断りました（' + data.promptFeedback.blockReason + '）。');
-  }
-  const parts = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
-  const raw = parts.filter(p => !p.thought && p.text).map(p => p.text).join('');
-  if (!raw) throw new Error('Geminiから文字が返ってきませんでした。「再試行」を押してください。');
-  let obj;
-  try { obj = JSON.parse(raw); } catch (e) { obj = { text: raw, proper_nouns: [] }; }
-  return {
-    text: String(obj.text || '').trim(),
-    nouns: Array.isArray(obj.proper_nouns) ? obj.proper_nouns.map(String) : []
-  };
-}
-
-async function transcribeItem(id) {
-  const item = hist.find(h => h.id === id);
-  if (!item) return null;
-  item.status = 'transcribing'; item.error = null; item.added = 0;
-  await idb.put('history', item).catch(() => {});
-  renderHistory(); if (latestId === id) showLatest(item);
-  try {
-    const blob = await idb.get('audio', id);
-    if (!blob) throw new Error('音声が見つかりません。');
-    const r = await geminiTranscribe(blob);
-    item.text = r.text; item.rawText = null; item.pc = null; item.pcError = null; item.status = 'done';
-    if (!r.text) item.error = '声が聞き取れませんでした。';
-    if (getBool(LS.autoAdd, true)) {
-      let n = 0;
-      for (const w of r.nouns) if (okAutoWord(w) && addTerm(w, '', true)) n++;
-      if (n) { item.added = n; saveTerms(); }
-    }
-  } catch (e) {
-    item.status = 'failed'; item.error = (e && e.message) || String(e);
-  }
-  await idb.put('history', item).catch(() => {});
-  renderHistory(); if (latestId === id) showLatest(item);
-  if (item.status === 'done' && item.text && pcReady() && getBool(LS.sendPc, true)) await sendToPc(item);
-  return item;
-}
-
-/* ========== Claudeで整えてNotionに送る ========== */
-function pcReady() { return !!(localStorage.getItem(LS.pcUrl) && localStorage.getItem(LS.pcKey)); }
-function okPcUrl(u) { return /^https:\/\/script\.google\.com\/(a\/[^/]+\/)?macros\/s\/[\w-]+\/exec$/.test(u); }
-function sendOptions() {
-  return {
-    style: STYLE_NAMES[localStorage.getItem(LS.style)] ? localStorage.getItem(LS.style) : 'clean',
-    memo: localStorage.getItem(LS.memo) || '',
-    terms: terms.slice(0, 300).map(t => ({ w: t.word, r: t.reading || '' }))
-  };
-}
-// 中つぎに送って、答えをそのまま返す（つながらないときだけ止める）
-async function postToPc(payload) {
-  const url = localStorage.getItem(LS.pcUrl), key = localStorage.getItem(LS.pcKey);
-  if (!url || !key) throw new Error('「設定」→「Claudeで整えてNotionに送る」で、住所と合言葉を入れてください。');
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 90000);
-  let res;
-  try {
-    // text/plain で送ると、Google 側で受け取れる
-    res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(Object.assign({ key }, sendOptions(), payload)), signal: ctrl.signal });
-  } catch (e) {
-    if (e && e.name === 'AbortError') throw new Error('時間がかかりすぎました。少し待ってから送り直してください。');
-    throw new Error('送れませんでした。インターネットにつながっているか、住所が正しいかを確かめてください。');
-  } finally { clearTimeout(timer); }
-  const data = await res.json().catch(() => null);
-  if (!data) throw new Error('送れませんでした。住所が「SY Voice 中つぎ」のものか確かめてください（Googleの公開で「全員」にしてあるかも確かめてください）。');
-  return data;
-}
-async function sendToPc(item, manual) {
-  item.pc = 'sending'; item.pcError = null; item.pcNote = '';
-  renderHistory(); if (latestId === item.id) showLatest(item);
-  const raw = item.rawText || item.text;
-  try {
-    const d = await postToPc({ id: item.id, text: raw, at: item.createdAt });
-    if (d.text) { item.rawText = raw; item.text = d.text; item.formatted = !!d.formatted; }
-    item.pcNote = d.note || '';
-    if (d.ok) { item.pc = 'sent'; if (manual) toast(d.formatted ? '整えて、Notionに送りました' : 'Notionに送りました（整えられませんでした）'); }
-    else { item.pc = 'failed'; item.pcError = d.error || '送れませんでした。'; if (manual) toast(item.pcError, 4000); }
-  } catch (e) {
-    item.pc = 'failed'; item.pcError = (e && e.message) || String(e);
-    if (manual) toast(item.pcError, 4000);
-  }
-  await idb.put('history', item).catch(() => {});
-  renderHistory(); if (latestId === item.id) showLatest(item);
-}
-
-/* ========== いま文字にしたもの ========== */
-let latestId = null;
-function showLatest(item) {
-  $('#latestCard').classList.remove('hidden');
-  const t = $('#latestText'), note = $('#latestNote');
-  $('#latestRetry').classList.toggle('hidden', item.status !== 'failed');
-  $('#latestCopy').disabled = !(item.status === 'done' && item.text);
-  if (item.status === 'transcribing') { t.textContent = '（文字にしています…）'; note.innerHTML = ''; return; }
-  if (item.status === 'failed') { t.textContent = ''; note.innerHTML = '<div class="note err">' + esc(item.error) + '</div>'; return; }
-  t.textContent = item.text || '（声が聞き取れませんでした）';
-  note.innerHTML = (item.added ? '<div class="note ok">新しい語を ' + item.added + ' 個、辞書に追加しました。</div>' : '') + pcNote(item);
-}
-function pcNote(item) {
-  const extra = item.pcNote ? '<div class="note err">' + esc(item.pcNote) + '</div>' : '';
-  if (item.pc === 'sending') return '<div class="note info">Claudeで整えて、Notionに送っています…</div>';
-  if (item.pc === 'sent') return '<div class="note ok">' + (item.formatted ? 'Claudeで整えて、Notionに送りました。' : 'Notionに送りました。') + '</div>' + extra;
-  if (item.pc === 'failed') return '<div class="note err">' + esc(item.pcError || '送れませんでした。') + '（履歴の「Notionに送る」で送り直せます）</div>' + extra;
-  return '';
-}
-
-async function copyText(text) {
-  try { await navigator.clipboard.writeText(text); toast('コピーしました'); }
-  catch (e) {
-    // 古いやり方でもう一度
-    const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', '');
-    ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta);
-    ta.select(); ta.setSelectionRange(0, text.length);
-    let ok = false; try { ok = document.execCommand('copy'); } catch (e2) {}
-    ta.remove();
-    toast(ok ? 'コピーしました' : 'コピーできませんでした。文字を長押しして選んでください。');
-  }
-}
-
-/* ========== 履歴 ========== */
-const WD = ['日', '月', '火', '水', '木', '金', '土'];
-function fmtDate(ms) {
-  const d = new Date(ms);
-  return (d.getMonth() + 1) + '月' + d.getDate() + '日(' + WD[d.getDay()] + ') ' +
-    String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-}
-function stamp(ms) {
-  const d = new Date(ms), p = n => String(n).padStart(2, '0');
-  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '_' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
-}
-function extFor(type) {
-  const t = baseMime(type);
-  if (/mp4|m4a|aac/.test(t)) return 'm4a';
-  if (/webm/.test(t)) return 'webm';
-  if (/ogg/.test(t)) return 'ogg';
-  if (/wav/.test(t)) return 'wav';
-  if (/mpeg|mp3/.test(t)) return 'mp3';
-  return 'audio';
-}
-
-let playingId = null;
-const showRaw = new Set();
-function renderHistory() {
-  const list = $('#hisList');
-  const q = normWord($('#hisSearch').value || '');
-  const items = q ? hist.filter(h => normWord(h.text || '').includes(q)) : hist;
-  if (!hist.length) { list.innerHTML = '<div class="empty">まだ履歴はありません。<br>「録音」タブで話してみてください。</div>'; return; }
-  if (!items.length) { list.innerHTML = '<div class="empty">見つかりませんでした。</div>'; return; }
-  list.innerHTML = items.map(h => {
-    let badge = '', body = '';
-    if (h.status === 'transcribing') { badge = '<span class="badge wait">文字にしています</span>'; body = '<div class="htext wait">（文字にしています…）</div>'; }
-    else if (h.status === 'failed') { badge = '<span class="badge fail">うまくいきませんでした</span>'; body = '<div class="htext fail">' + esc(h.error || '') + '</div>'; }
-    else body = h.text ? '<div class="htext">' + esc(h.text) + '</div>' : '<div class="htext wait">（声が聞き取れませんでした）</div>';
-    if (h.pc === 'sent') badge += '<span class="badge ok">' + (h.formatted ? '整えてNotionへ' : 'Notionへ送った') + '</span>';
-    else if (h.pc === 'failed') badge += '<span class="badge fail">Notionに送れなかった</span>';
-    else if (h.pc === 'sending') badge += '<span class="badge wait">整えています</span>';
-    if (h.rawText && h.rawText !== h.text && showRaw.has(h.id)) body += '<div class="htext raw"><b>元の文：</b>' + esc(h.rawText) + '</div>';
-    const playing = playingId === h.id;
-    const busy = h.status === 'transcribing' || h.pc === 'sending';
-    return '<div class="hcard" data-id="' + esc(h.id) + '">' +
-      '<div class="hmeta"><span>' + fmtDate(h.createdAt) + '</span><span>・' + fmtDur(h.duration) + '</span>' + badge + '</div>' +
-      body +
-      '<div class="btns">' +
-        '<button class="btn small" data-act="copy"' + (h.status === 'done' && h.text ? '' : ' disabled') + '>コピー</button>' +
-        (pcReady() ? '<button class="btn small" data-act="pc"' + (h.status === 'done' && h.text && h.pc !== 'sending' ? '' : ' disabled') + '>' + (h.pc === 'sent' ? '整え直して送る' : 'Notionに送る') + '</button>' : '') +
-        (h.rawText && h.rawText !== h.text ? '<button class="btn small" data-act="raw">' + (showRaw.has(h.id) ? '元の文を閉じる' : '元の文') + '</button>' : '') +
-        '<button class="btn small" data-act="play">' + (playing ? '■ 止める' : '▶ 再生') + '</button>' +
-        '<button class="btn small" data-act="retry"' + (busy ? ' disabled' : '') + '>再試行</button>' +
-        '<button class="btn small" data-act="download">音声を保存</button>' +
-        '<button class="btn small danger" data-act="delete"' + (busy ? ' disabled' : '') + '>削除</button>' +
-      '</div></div>';
-  }).join('');
-}
-
-const player = $('#player');
-player.addEventListener('ended', () => { stopPlay(); });
-function stopPlay() {
-  player.pause();
-  if (player.src) { URL.revokeObjectURL(player.src); player.removeAttribute('src'); }
-  playingId = null; renderHistory();
-}
-async function togglePlay(id) {
-  if (playingId === id) { stopPlay(); return; }
-  if (playingId) stopPlay();
-  const blob = await idb.get('audio', id);
-  if (!blob) { toast('音声が見つかりません'); return; }
-  player.src = URL.createObjectURL(blob);
-  playingId = id; renderHistory();
-  try { await player.play(); }
-  catch (e) { stopPlay(); toast('再生できませんでした'); }
-}
-
-async function downloadAudio(h) {
-  const blob = await idb.get('audio', h.id);
-  if (!blob) { toast('音声が見つかりません'); return; }
-  const name = 'SYVoice_' + stamp(h.createdAt) + '.' + extFor(blob.type);
-  if (isIOS && window.File && navigator.canShare) {
-    const file = new File([blob], name, { type: baseMime(blob.type) });
-    if (navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file] }); return; }
-      catch (e) { if (e && e.name === 'AbortError') return; }
-    }
-  }
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href = url; a.download = name;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 15000);
-  toast('音声を保存しました（' + name + '）');
-}
-
-async function deleteItem(h) {
-  if (!confirm('この履歴と音声を消します。もとに戻せません。よいですか？')) return;
-  if (playingId === h.id) stopPlay();
-  await idb.del('history', h.id).catch(() => {});
-  await idb.del('audio', h.id).catch(() => {});
-  hist = hist.filter(x => x.id !== h.id);
-  if (latestId === h.id) { latestId = null; $('#latestCard').classList.add('hidden'); }
-  renderHistory(); renderUsage();
-}
-
-$('#hisList').addEventListener('click', e => {
-  const b = e.target.closest('button[data-act]'); if (!b) return;
-  const id = b.closest('.hcard').dataset.id;
-  const h = hist.find(x => x.id === id); if (!h) return;
-  const act = b.dataset.act;
-  if (act === 'copy') copyText(h.text);
-  else if (act === 'pc') sendToPc(h, true);
-  else if (act === 'raw') { showRaw.has(id) ? showRaw.delete(id) : showRaw.add(id); renderHistory(); }
-  else if (act === 'play') togglePlay(id);
-  else if (act === 'retry') { transcribeItem(id).then(r => { if (r && r.status === 'done') toast('文字にし直しました'); }); }
-  else if (act === 'download') downloadAudio(h);
-  else if (act === 'delete') deleteItem(h);
-});
-$('#hisSearch').addEventListener('input', renderHistory);
-
-/* ========== 辞書の画面 ========== */
-let termFilter = 'all';
-function renderTerms() {
-  const list = $('#termList');
-  const items = terms.filter(t => termFilter === 'all' || (termFilter === 'auto' ? t.auto : !t.auto));
-  const autoN = terms.filter(t => t.auto).length;
-  $('#termCount').textContent = '登録している語（' + terms.length + '）';
-  $('#termClearAuto').disabled = autoN === 0;
-  if (!items.length) { list.innerHTML = '<div class="empty">まだありません。</div>'; return; }
-  list.innerHTML = items.map(t =>
-    '<div class="term" data-id="' + esc(t.id) + '">' +
-      '<div class="w"><b>' + esc(t.word) + '</b>' + (t.reading ? '<span>' + esc(t.reading) + '</span>' : '') + '</div>' +
-      (t.auto ? '<span class="badge auto">自動</span><button class="btn small" data-act="keep">残す</button>'
-              : '<span class="badge manual">手で追加</span>') +
-      '<button class="btn small danger" data-act="del" aria-label="消す">消す</button>' +
-    '</div>').join('');
-}
-$('#termList').addEventListener('click', e => {
-  const b = e.target.closest('button[data-act]'); if (!b) return;
-  const id = b.closest('.term').dataset.id;
-  const t = terms.find(x => x.id === id); if (!t) return;
-  if (b.dataset.act === 'del') { terms = terms.filter(x => x.id !== id); saveTerms(); toast('「' + t.word + '」を消しました'); }
-  else if (b.dataset.act === 'keep') { t.auto = false; saveTerms(); toast('「' + t.word + '」を「手で追加」にしました'); }
-});
-$('#termFilter').addEventListener('click', e => {
-  const c = e.target.closest('.chip'); if (!c) return;
-  termFilter = c.dataset.f;
-  document.querySelectorAll('#termFilter .chip').forEach(x => x.classList.toggle('on', x === c));
-  renderTerms();
-});
-function addTermFromForm() {
-  const w = $('#termWord').value, r = $('#termReading').value;
-  if (!w.trim()) { toast('語句を入れてください'); $('#termWord').focus(); return; }
-  if (addTerm(w, r, false)) {
-    saveTerms(); $('#termWord').value = ''; $('#termReading').value = ''; toast('「' + w.trim() + '」を追加しました');
-  } else {
-    const t = terms.find(x => normWord(x.word) === normWord(w));
-    if (t && t.auto) { t.auto = false; if (r.trim()) t.reading = r.trim(); saveTerms(); toast('「' + t.word + '」はもう入っていたので、「手で追加」にしました'); }
-    else toast('「' + w.trim() + '」はもう入っています');
-  }
-}
-$('#termAdd').addEventListener('click', addTermFromForm);
-['#termWord', '#termReading'].forEach(s => $(s).addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) addTermFromForm(); }));
-$('#termClearAuto').addEventListener('click', () => {
-  const n = terms.filter(t => t.auto).length; if (!n) return;
-  if (!confirm('自動で入った語 ' + n + ' 個を消します。よいですか？')) return;
-  terms = terms.filter(t => !t.auto); saveTerms(); toast(n + ' 個消しました');
-});
-$('#termExport').addEventListener('click', () => {
-  if (!terms.length) { toast('辞書が空です'); return; }
-  copyText(terms.map(t => t.reading ? t.word + ',' + t.reading : t.word).join('\n'));
-});
-$('#termImport').addEventListener('click', () => {
-  const lines = $('#termImportText').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-  if (!lines.length) { toast('欄に語句を貼り付けてください'); return; }
-  let n = 0;
-  for (const line of lines) {
-    const [w, r] = line.split(/[,，\t]/);
-    if (addTerm(w, r, false)) n++;
-  }
-  saveTerms(); $('#termImportText').value = '';
-  toast(n + ' 個追加しました' + (lines.length > n ? '（' + (lines.length - n) + ' 個はもう入っていました）' : ''));
-});
-
-/* ========== 設定の画面 ========== */
-function renderKeyState() {
-  const k = apiKey();
-  $('#keyState').innerHTML = k
-    ? '<div class="note ok" style="margin:0 0 8px">キーが入っています（最後の4文字：' + esc(k.slice(-4)) + '）</div>'
-    : '<div class="note err" style="margin:0 0 8px">まだキーが入っていません</div>';
-  $('#needKey').classList.toggle('hidden', !!k);
-}
-$('#keySave').addEventListener('click', () => {
-  const v = $('#keyInput').value.trim();
-  if (!v) { toast('キーを貼り付けてください'); return; }
-  if (/\s/.test(v)) { toast('キーの中に空白が入っています。コピーし直してください'); return; }
-  localStorage.setItem(LS.key, v); $('#keyInput').value = ''; renderKeyState(); toast('キーを保存しました');
-});
-$('#keyDel').addEventListener('click', () => {
-  if (!apiKey()) return;
-  if (!confirm('保存したキーを消します。よいですか？')) return;
-  localStorage.removeItem(LS.key); renderKeyState(); toast('キーを消しました');
-});
-
-$('#modelInput').value = currentModel();
-$('#modelSave').addEventListener('click', () => {
-  const v = $('#modelInput').value.trim().replace(/^models\//, '');
-  if (v && v !== DEFAULT_MODEL) localStorage.setItem(LS.model, v); else localStorage.removeItem(LS.model);
-  $('#modelInput').value = currentModel(); toast('「' + currentModel() + '」を使います');
-});
-$('#modelReset').addEventListener('click', () => {
-  localStorage.removeItem(LS.model); $('#modelInput').value = currentModel();
-  $('#modelSelect').classList.add('hidden'); toast('標準に戻しました');
-});
-$('#modelList').addEventListener('click', async () => {
-  const key = apiKey();
-  if (!key) { toast('先にAPIキーを保存してください'); return; }
-  const btn = $('#modelList'); btn.disabled = true; btn.textContent = 'さがしています…';
-  try {
-    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000', { headers: { 'x-goog-api-key': key } });
-    const data = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(apiErrorMessage(res.status, data, ''));
-    const names = ((data && data.models) || [])
-      .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
-      .map(m => String(m.name || '').replace(/^models\//, ''))
-      .filter(n => /gemini/.test(n) && !/embed|image|tts|live|native-audio|robotics|computer-use/.test(n));
-    names.sort((a, b) => (/flash/.test(b) - /flash/.test(a)) || b.localeCompare(a));
-    const sel = $('#modelSelect');
-    sel.innerHTML = '<option value="">（ここから選ぶ）</option>' +
-      [DEFAULT_MODEL].concat(names.filter(n => n !== DEFAULT_MODEL)).map(n => '<option>' + esc(n) + '</option>').join('');
-    sel.classList.remove('hidden');
-    toast(names.length + ' 個見つかりました');
-  } catch (e) {
-    toast(e.message || 'モデルの一覧を読めませんでした', 4000);
-  } finally {
-    btn.disabled = false; btn.textContent = '一覧から選ぶ';
-  }
-});
-$('#modelSelect').addEventListener('change', e => {
-  if (!e.target.value) return;
-  $('#modelInput').value = e.target.value; $('#modelSave').click();
-});
-
-function bindSwitch(sel, key, def) {
-  const el = $(sel); el.checked = getBool(key, def);
-  el.addEventListener('change', () => setBool(key, el.checked));
-}
-bindSwitch('#optCleanup', LS.cleanup, true);
-bindSwitch('#optAutoCopy', LS.autoCopy, true);
-bindSwitch('#optAutoAdd', LS.autoAdd, true);
-bindSwitch('#optAutoPeople', LS.autoPeople, false);
-bindSwitch('#optSendPc', LS.sendPc, true);
-$('#styleSelect').value = STYLE_NAMES[localStorage.getItem(LS.style)] ? localStorage.getItem(LS.style) : 'clean';
-$('#styleSelect').addEventListener('change', e => { localStorage.setItem(LS.style, e.target.value); toast('整え方を「' + STYLE_NAMES[e.target.value] + '」にしました'); });
-$('#memoInput').value = localStorage.getItem(LS.memo) || '';
-$('#memoSave').addEventListener('click', () => { localStorage.setItem(LS.memo, $('#memoInput').value.trim()); toast('メモを保存しました'); });
-
-function pcMsg(cls, msg) { $('#pcMsg').innerHTML = msg ? '<div class="note ' + cls + '">' + esc(msg) + '</div>' : ''; }
-$('#pcUrlInput').value = localStorage.getItem(LS.pcUrl) || '';
-$('#pcKeyInput').value = localStorage.getItem(LS.pcKey) || '';
-$('#pcSave').addEventListener('click', () => {
-  const u = $('#pcUrlInput').value.trim(), k = $('#pcKeyInput').value.trim();
-  if (!u && !k) {
-    localStorage.removeItem(LS.pcUrl); localStorage.removeItem(LS.pcKey);
-    pcMsg('info', '送り先を消しました。Notionには送りません。'); renderHistory(); return;
-  }
-  if (!okPcUrl(u)) { pcMsg('err', '住所の形がちがいます。「https://script.google.com/macros/s/」で始まり「/exec」で終わる住所を貼り付けてください。'); return; }
-  if (!k) { pcMsg('err', '合言葉を入れてください。'); return; }
-  localStorage.setItem(LS.pcUrl, u); localStorage.setItem(LS.pcKey, k);
-  pcMsg('ok', '保存しました。「ためしに送る」で確かめてください。'); renderHistory();
-});
-$('#pcTest').addEventListener('click', async () => {
-  if (!pcReady()) { pcMsg('err', '先に住所と合言葉を入れて「保存」を押してください。'); return; }
-  const btn = $('#pcTest'); btn.disabled = true; pcMsg('info', '送っています…');
-  try {
-    const d = await postToPc({ id: 'test-' + Date.now(), text: 'えーと、SY Voice からのためしの文です。あのー、これが見えたら、つながっています。', at: Date.now() });
-    if (!d.ok) throw new Error((d.error || '送れませんでした。') + (d.note ? '\n' + d.note : ''));
-    pcMsg(d.formatted ? 'ok' : 'err', (d.formatted ? 'Claudeで整えて、Notionに送れました。Notionの表「SY Voice」を見てください。\n整えた文：' + d.text : 'Notionには送れましたが、Claudeで整えられませんでした。\n' + (d.note || '')));
-  } catch (e) { pcMsg('err', (e && e.message) || String(e)); }
-  btn.disabled = false;
-});
-
-async function renderUsage() {
-  let txt = '履歴 ' + hist.length + ' 件';
-  try {
-    if (navigator.storage && navigator.storage.estimate) {
-      const e = await navigator.storage.estimate();
-      if (e && e.usage) txt += '・使っている量 約' + (e.usage / 1024 / 1024).toFixed(1) + 'MB';
-    }
-  } catch (e) {}
-  $('#usage').textContent = txt + '（このブラウザの中だけに保存）';
-}
-$('#clearHistory').addEventListener('click', async () => {
-  if (!hist.length) return;
-  if (!confirm('履歴 ' + hist.length + ' 件と、その音声をすべて消します。もとに戻せません。よいですか？')) return;
-  if (playingId) stopPlay();
-  await idb.clear('history').catch(() => {}); await idb.clear('audio').catch(() => {});
-  hist = []; latestId = null; $('#latestCard').classList.add('hidden');
-  renderHistory(); renderUsage(); toast('すべて消しました');
-});
-
-/* ========== タブと録音ボタン ========== */
-function showTab(name) {
-  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
-  document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
-  window.scrollTo(0, 0);
-  if (name === 'set') renderUsage();
-}
-document.querySelectorAll('.tabbar button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
-document.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.goto)));
-
-$('#recBtn').addEventListener('click', () => {
-  if (rec.state === 'idle') startRec();
-  else if (rec.state === 'recording') stopRec(false);
-});
-$('#cancelBtn').addEventListener('click', () => stopRec(true));
-$('#latestCopy').addEventListener('click', () => {
-  const h = hist.find(x => x.id === latestId); if (h && h.text) copyText(h.text);
-});
-$('#latestRetry').addEventListener('click', () => {
-  if (!latestId) return;
-  transcribeItem(latestId).then(r => { if (r && r.status === 'done' && r.text) copyText(r.text); });
-});
-
-// パソコン：スペースキーで始める・止める（入力欄にいるときは使わない）
-document.addEventListener('keydown', e => {
-  if (e.code !== 'Space' || e.repeat) return;
-  if (!$('#tab-rec').classList.contains('active')) return;
-  const tag = (document.activeElement && document.activeElement.tagName) || '';
-  if (/INPUT|TEXTAREA|SELECT/.test(tag)) return;
-  e.preventDefault();
-  if (rec.state === 'idle' || rec.state === 'recording') $('#recBtn').click();
-});
-if (isIOS) $('#kbdHint').classList.add('hidden');
-
-/* ========== はじめ ========== */
-(async function init() {
-  setRecState('idle');
-  loadTerms(); renderTerms();
-  renderKeyState();
-  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
-  try {
-    hist = (await idb.all('history')) || [];
-    // 途中で閉じたものは「うまくいかなかった」にする
-    for (const h of hist) if (h.status === 'transcribing') {
-      h.status = 'failed'; h.error = '途中で止まりました。「再試行」を押してください。';
-      idb.put('history', h).catch(() => {});
-    }
-    for (const h of hist) if (h.pc === 'sending') { h.pc = 'failed'; h.pcError = '送っている途中で止まりました。'; }
-    hist.sort((a, b) => b.createdAt - a.createdAt);
-  } catch (e) {
-    hist = [];
-    showStatusError('履歴を読みこめませんでした。プライベートブラウズでは使えないことがあります。');
-  }
-  renderHistory();
-  // 「#his」「#dic」「#set」つきで開いたら、そのタブを出す（ウィジェット用）
-  const firstTab = (location.hash || '').slice(1);
-  if (['his', 'dic', 'set'].includes(firstTab)) showTab(firstTab);
-  // 「?rec=1」つきで開いたら、すぐ録音を始める（ホーム画面のボタンやウィジェット用）
-  if (/[?&]rec=1\b/.test(location.search) && apiKey()) {
-    startRec();
-  }
-})();
+function draw(){errors();if(page=='home')home();if(page=='hist')hist();if(page=='dict')dict()}
+function go(p){page=p;document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!='p-'+p);document.querySelectorAll('.tab').forEach(b=>b.dataset.p==p?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));if(p=='hist')shown=60;if(p=='dict')pullDic();draw();scrollTo(0,0)}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>go(b.dataset.p));
+$('#qh').oninput=()=>{shown=60;hist()};$('#qd').oninput=dict;
+$('#mic').onclick=speak;$('#reload').onclick=()=>ready()?refresh():go('set');$('#toSet').onclick=()=>go('set');
+$('#syncBtn').onclick=$('#again').onclick=apply;
+$('#add').onclick=()=>{$('#w').value=$('#r').value='';$('#werr').textContent='';$('#dlg').showModal();$('#w').focus()};
+$('#cancel').onclick=()=>$('#dlg').close();
+$('#dlg').onclick=e=>{if(e.target==$('#dlg'))$('#dlg').close()};
+$('#save').onclick=e=>{
+  const w=$('#w').value.trim().slice(0,60),no=m=>{e.preventDefault();$('#werr').textContent=m;$('#w').focus()};
+  if(!w)return no('言葉を入れてください');
+  if(dic.terms.some(d=>d.w==w))return no('「'+w+'」はもう入っています');
+  if(dic.terms.length>=MAX_TERMS)return no('辞書に入るのは'+MAX_TERMS+'語までです');
+  dic.terms.unshift({w,r:$('#r').value.trim().slice(0,60)});$('#qd').value='';changed();toast('追加しました')};
+/* 設定 */
+const c0=conf();$('#url').value=c0.url;$('#key').value=c0.key;$('#scName').value=scName();
+$('#scName').onchange=e=>{localStorage.setItem(K.name,e.target.value.trim());e.target.value=scName()};
+$('#check').onclick=async()=>{
+  const u=$('#url').value.trim(),k=$('#key').value.trim(),m=$('#setMsg');
+  if(!okUrl(u))return m.textContent='住所は https://script.google.com/macros/s/…/exec の形で入れてください。';
+  if(!k)return m.textContent='合言葉を入れてください。';
+  localStorage.setItem(K.url,u);localStorage.setItem(K.key,k);m.textContent='確かめています…';
+  while(busy)await new Promise(r=>setTimeout(r,200));
+  await refresh();m.textContent=lastErr||'つながりました。履歴は'+H.length+'件あります。';if(!lastErr)pullDic()};
+$('#reread').onclick=async()=>{const m=$('#setMsg');if(!ready())return m.textContent='先に、住所と合言葉を入れてください。';m.textContent='読み直しています…';while(busy)await new Promise(r=>setTimeout(r,200));await refresh(true);m.textContent=lastErr||'読み直しました。履歴は'+H.length+'件あります。'};
+/* ショートカットから戻ったら、新しくする */
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'){refresh();pullDic()}});
+go({his:'hist',hist:'hist',dic:'dict',dict:'dict',set:'set'}[location.hash.slice(1)]||'home');
+refresh();if(page!='dict')pullDic();
+if(/[?&]rec=1\b/.test(location.search)){history.replaceState(null,'',location.pathname);speak()}
 </script>
 </body>
 </html>
