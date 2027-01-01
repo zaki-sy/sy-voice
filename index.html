@@ -13,7 +13,7 @@
 <link rel="icon" href="icon.png">
 <title>SY Voice</title>
 <!--
-  SY Voice ver2.3
+  SY Voice ver2.4
   ・話す：真ん中のマイクで iPhone・iPad のショートカット「SY Voice」を呼び出す（声→文字→Claude→コピー→Notion）
   ・履歴：Notion の表「SY Voice Log」を、中つぎ（GAS）から読む
   ・書く：文を選び、直し方を伝えて、その場で直す（中つぎ ver1.5 が要る）
@@ -214,7 +214,7 @@ dialog .row .btn{flex:1;min-height:50px;border-radius:25px}
 <section id="p-dict" hidden>
   <div class="head"><h1>辞書</h1><button class="btn main" id="add">言葉を追加</button></div>
   <label class="search"><svg><use href="#find"/></svg><input id="qd" type="search" placeholder="言葉か読みでさがす" aria-label="辞書をさがす"></label>
-  <div class="sync" id="sync" hidden><span>変更は、まだ音声入力に反映されていません</span><button class="btn main" id="syncBtn">反映</button></div>
+  <div class="sync" id="sync" hidden><span>新しい言葉は、次に話したあと自動で入ります。すぐ使うときは</span><button class="btn main" id="syncBtn">反映</button></div>
   <div id="dict" style="margin-top:12px"></div>
   <p class="note" id="dictNote"></p>
 </section>
@@ -233,7 +233,7 @@ dialog .row .btn{flex:1;min-height:50px;border-radius:25px}
   <h2>辞書の反映</h2>
   <p class="note" style="margin-top:0">音声入力の書き方がそろわないときに押してください。</p>
   <button class="btn" id="again">辞書をもう一度反映</button>
-  <p class="note" style="margin-top:28px">SY Voice ver2.3</p>
+  <p class="note" style="margin-top:28px">SY Voice ver2.4</p>
 </section>
 </main>
 
@@ -399,7 +399,7 @@ async function pullDic(){
 const shortcutUrl=text=>'shortcuts://run-shortcut?name='+encodeURIComponent(scName())+(text==null?'':'&input=text&text='+encodeURIComponent(text));
 function open_(u){location.href=u}
 function speak(){open_(shortcutUrl())}
-function apply(){const t=dic.terms.map(d=>d.r?d.w+'（読み：'+d.r+'）':d.w).join('\n')||'（なし）';dic.handed=dic.n;if(!dic.send){dic.applied=dic.rev;dic.tell=true}saveDic();dict();open_(shortcutUrl(t));tellApplied()}
+function apply(){const t=dic.terms.map(d=>{const n=[];if(d.r)n.push('読み：'+d.r);if(d.m&&d.m.length)n.push('よくある聞きまちがい：'+d.m.join('、'));return n.length?d.w+'（'+n.join('／')+'）':d.w}).join('\n')||'（なし）';dic.handed=dic.n;if(!dic.send){dic.applied=dic.rev;dic.tell=true}saveDic();dict();open_(shortcutUrl(t));tellApplied()}
 
 /* ========== 書く：文を選んで、その場で直す ========== */
 const ORDERS=[['ていねいに','ていねいな、です・ます調の文にして'],['短く','大事なことを落とさずに、半分くらいの長さにして'],['箇条書きに','「・」の箇条書きにして'],['メール文に','そのまま送れるメールの本文にして']];
@@ -414,16 +414,21 @@ function wmsg(t,bad){const m=$('#wmsg');m.textContent=t;m.className=bad?'bad':''
 document.addEventListener('selectionchange',()=>{if(document.activeElement===T){sel=[T.selectionStart,T.selectionEnd];scope()}});
 T.oninput=()=>{sel=[T.selectionStart,T.selectionEnd];keep();scope()};
 function swap(text,a,b){back.push(T.value);if(back.length>20)back.shift();T.value=T.value.slice(0,a)+text+T.value.slice(b);sel=[a,a+text.length];keep()}
+/* 直した聞きまちがいを、辞書に覚える。失敗しても、文には関係しない */
+async function learn(d){
+  const list=(Array.isArray(d.fix)?d.fix:[]).filter(x=>d.text.includes(x.w));if(!list.length)return;
+  try{const r=await call({mode:'voice_learn_many',list});const w=(r.done||[]).map(x=>'「'+x.w+'」');if(w.length){wmsg('整えました。'+w.join('')+'を辞書に覚えました。');pullDic()}}catch(e){}
+}
 async function fix(body){
   if(working||!T.value.trim())return;if(!ready())return wmsg('先に、ホームの右上の設定で、住所と合言葉を入れてください。',true);
   const[a,b]=part(),src=T.value.slice(a,b);if(!src.trim())return;
   working=true;scope();wmsg(body.order?'直しています…':'整えています…');
   try{const d=await call({...body,text:src},90000);if(!d.text)throw new Error('中つぎが古い版です。ver1.5にしてください。');
-    swap(src.match(/^\s*/)[0]+d.text.trim()+src.match(/\s*$/)[0],a,b);$('#o').value='';wmsg(body.order?'直しました':'整えました')}
+    swap(src.match(/^\s*/)[0]+d.text.trim()+src.match(/\s*$/)[0],a,b);$('#o').value='';wmsg(body.order?'直しました':'整えました');learn(d)}
   catch(e){wmsg(e.message+' 文はそのままです。',true)}
   working=false;scope();
 }
-[['話した文を整える',null],...ORDERS].forEach(([n,o])=>{const b=el('button','',n);b.type='button';b.onclick=()=>fix(o?{mode:'voice_edit',order:o}:{mode:'voice',kind:''});$('#chips').append(b)});
+[['話した文を整える',null],...ORDERS].forEach(([n,o])=>{const b=el('button','',n);b.type='button';b.onclick=()=>fix(o?{mode:'voice_edit',order:o}:{mode:'voice',kind:'',auto:true});$('#chips').append(b)});
 $('#ask').onsubmit=e=>{e.preventDefault();const o=$('#o').value.trim();if(!o)return wmsg('どう直すかを入れてください。例：もっとやさしく',true);$('#o').blur();fix({mode:'voice_edit',order:o})};
 $('#wback').onclick=()=>{if(!back.length)return;T.value=back.pop();sel=[0,0];keep();scope();wmsg('元に戻しました')};
 $('#wcopy').onclick=()=>copy(T.value.slice(...part()));
