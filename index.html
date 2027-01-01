@@ -13,11 +13,11 @@
 <link rel="icon" href="icon.png">
 <title>SY Voice</title>
 <!--
-  SY Voice ver2.5
+  SY Voice ver3.0
   ・話す：真ん中のマイクで iPhone・iPad のショートカット「SY Voice」を呼び出す（声→文字→Claude→コピー→Notion）
   ・履歴：Notion の表「SY Voice Log」を、中つぎ（GAS）から読む
-  ・書く：文を選び、直し方を伝えて、その場で直す（中つぎ ver1.5 が要る）
-  ・辞書：中つぎに預けて iPhone と iPad でそろえ、「反映」でショートカットに渡す
+  ・下書き：話した文を「保護者へ」などの形にし、空らんを埋めて、メールに渡す（中つぎ ver1.12 が要る）。送信はしない
+  ・辞書：中つぎに預けて iPhone と iPad でそろえる。ショートカット ver0.5 は、中つぎの辞書をそのまま使う
 -->
 <style>
 :root{color-scheme:light;--bg:#fff;--card:#f3f5f8;--raise:#e6eaf0;--line:#dce1e8;--ink:#14161a;--sub:#5a616d;--blue:#034694;--blue-ink:#034694;--h1:#cfdcec;--h2:#8badd6;--h3:#3a70b5;--h4:#034694;--r:20px;--pad:18px}
@@ -97,6 +97,11 @@ textarea::placeholder{color:var(--sub);opacity:1}
 .ask{display:flex;gap:8px}.ask input{flex:1;min-width:0;height:48px;border:0;outline:0;border-radius:14px;background:var(--card);padding:0 14px;font-size:16px}.ask input:focus{box-shadow:0 0 0 2px var(--blue)}.ask .btn{min-height:48px;border-radius:24px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}.chips button{min-height:44px;padding:0 16px;border-radius:22px;background:#e0eaf6;color:var(--blue);font-size:15px;font-weight:600}
 .btn:disabled,.chips button:disabled{opacity:.45}
+#subjBox{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:0 var(--pad);margin-bottom:8px}#subjBox span{flex:none;color:var(--sub);font-size:14px}#subjBox input{flex:1;min-width:0;height:48px;border:0;outline:0;background:none;font-weight:600;font-size:16px}#subjBox:focus-within{box-shadow:0 0 0 2px var(--blue)}
+.chips button[aria-pressed=true]{background:var(--blue);color:#fff}
+#holes{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 2px 0;font-size:14px;color:var(--sub)}#holes button{min-height:44px;padding:0 14px;border-radius:12px;border:2px dashed var(--blue);color:var(--blue);font-size:15px;font-weight:600}
+.shape{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid #ffffff38}.shape button{min-height:44px;padding:0 14px;border-radius:22px;background:#ffffff24;color:#fff;font-size:15px;font-weight:600}
+#p-write h2{margin-top:20px}
 #wmsg{min-height:1.65em;margin:12px 2px;font-size:15px}#wmsg.bad{color:#b3260f}
 
 /* 下のタブ */
@@ -153,7 +158,7 @@ dialog .row .btn{flex:1;min-height:50px;border-radius:25px}
 @media (min-width:1000px) and (min-height:560px){
   main{max-width:1180px}
   #homeGrid{display:grid;grid-template-columns:1.25fr 1fr;gap:16px}
-  #homeGrid>.card:first-child{display:flex;flex-direction:column}#homeGrid>.card:first-child .row{margin-top:auto}
+  #homeGrid>.card:first-child{display:flex;flex-direction:column}#homeGrid>.card:first-child .row{margin-top:auto}#homeGrid>.card:first-child .shape{margin-top:14px}
   #homeGrid .card+.card{margin-top:0}
   #p-hist,#p-set{max-width:800px}
   #dict .list{display:grid;grid-template-columns:1fr 1fr;column-gap:1px;background:linear-gradient(var(--line),var(--line)) center/1px 100% no-repeat var(--card)}
@@ -183,7 +188,8 @@ dialog .row .btn{flex:1;min-height:50px;border-radius:25px}
   <div class="card setup" id="setup" hidden><p>履歴を見るには、中つぎの住所と合言葉を入れてください。</p><button class="btn main" id="toSet">設定を開く</button></div>
   <div id="homeGrid" hidden>
   <div class="card"><p class="latest" id="latest"></p>
-    <div class="row"><span class="when num" id="latestWhen"></span><div class="btns"><button class="btn" id="latestFix">直す</button><button class="btn main" id="latestCopy">コピー</button></div></div></div>
+    <div class="row"><span class="when num" id="latestWhen"></span><div class="btns"><button class="btn" id="latestFix">直す</button><button class="btn main" id="latestCopy">コピー</button></div></div>
+    <div class="shape" id="latestShape" role="group" aria-label="形を変えて下書きにする"></div></div>
   <div class="card">
     <div class="stats"><div><b class="num" id="sCount"></b><span>今週の件数</span></div><div><b class="num" id="sChars"></b><span>今週の文字数</span></div><div><b class="num" id="sDays"></b><span>使った日</span></div></div>
     <div class="map" id="map" role="img" aria-label="この18週間に使った日。明るいほど多い"></div>
@@ -202,19 +208,21 @@ dialog .row .btn{flex:1;min-height:50px;border-radius:25px}
 </section>
 
 <section id="p-write" hidden>
-  <div class="head"><h1>書く</h1><button class="btn" id="wback" disabled>元に戻す</button></div>
-  <textarea id="t" aria-label="文" placeholder="ここに書くか、貼りつけます。キーボードのマイクで話すこともできます。"></textarea>
+  <div class="head"><h1>下書き</h1><button class="btn" id="wback" disabled>元に戻す</button></div>
+  <label id="subjBox" hidden><span>件名</span><input id="subj" autocomplete="off"></label>
+  <textarea id="t" aria-label="文" placeholder="下のマイクで話して戻ると、ここに入ります。書いたり、貼りつけたりもできます。"></textarea>
+  <div id="holes" hidden></div>
+  <h2>形を変える</h2>
+  <div class="chips" id="forms" style="margin-top:0"></div>
   <p id="scope"></p>
-  <div class="chips" id="chips"></div>
-  <form class="ask" id="ask" style="margin-top:12px"><input id="o" aria-label="どう直すか" placeholder="どう直すか（話してもよい）" autocomplete="off" enterkeyhint="done"><button class="btn main">直す</button></form>
+  <form class="ask" id="ask"><input id="o" aria-label="どう直すか" placeholder="例：もっとやわらかく（話してもよい）" autocomplete="off" enterkeyhint="done"><button class="btn main">直す</button></form>
   <p id="wmsg" role="status"></p>
-  <div class="btns"><button class="btn main" id="wcopy">コピー</button><button class="btn" id="wsend">パソコンに送る</button><button class="btn" id="wclear">全部消す</button></div>
+  <div class="btns"><button class="btn main" id="wmail">メールで開く</button><button class="btn" id="wcopy">コピー</button><button class="btn" id="wsend">パソコンに送る</button><button class="btn" id="wclear">全部消す</button></div>
 </section>
 
 <section id="p-dict" hidden>
   <div class="head"><h1>辞書</h1><button class="btn main" id="add">言葉を追加</button></div>
   <label class="search"><svg><use href="#find"/></svg><input id="qd" type="search" placeholder="言葉か読みでさがす" aria-label="辞書をさがす"></label>
-  <div class="sync" id="sync" hidden><span>新しい言葉は、次に話したあと自動で入ります。すぐ使うときは</span><button class="btn main" id="syncBtn">反映</button></div>
   <div id="dict" style="margin-top:12px"></div>
   <p class="note" id="dictNote"></p>
 </section>
@@ -230,10 +238,10 @@ dialog .row .btn{flex:1;min-height:50px;border-radius:25px}
   <div class="btns"><button class="btn main" id="check">保存して確かめる</button><button class="btn" id="reread">履歴を全部読み直す</button></div>
   <h2>マイクボタン</h2>
   <div class="list"><label class="field item"><span>呼び出すショートカットの名前</span><input id="scName" autocomplete="off"></label></div>
-  <h2>辞書の反映</h2>
-  <p class="note" style="margin-top:0">音声入力の書き方がそろわないときに押してください。</p>
-  <button class="btn" id="again">辞書をもう一度反映</button>
-  <p class="note" style="margin-top:28px">SY Voice ver2.5</p>
+  <h2>メールの名のり</h2>
+  <div class="list"><label class="field item"><span>「〜です。」に入る言葉</span><input id="sign" maxlength="60" autocomplete="off" placeholder="担任"></label></div>
+  <p class="note" id="signMsg" role="status">例：〇〇中学校 3年1組担任。空にすると「担任」になります。</p>
+  <p class="note" style="margin-top:28px">SY Voice ver3.0</p>
 </section>
 </main>
 
@@ -241,7 +249,7 @@ dialog .row .btn{flex:1;min-height:50px;border-radius:25px}
   <button class="tab" data-p="home"><svg><use href="#home"/></svg>ホーム</button>
   <button class="tab" data-p="hist"><svg><use href="#clock"/></svg>履歴</button>
   <button class="mic" id="mic" aria-label="話す"><svg><use href="#micr"/></svg></button>
-  <button class="tab" data-p="write"><svg><use href="#pen"/></svg>書く</button>
+  <button class="tab" data-p="write"><svg><use href="#pen"/></svg>下書き</button>
   <button class="tab" data-p="dict"><svg><use href="#book"/></svg>辞書</button>
 </nav></div>
 
@@ -276,7 +284,6 @@ let H=get(K.hist,[]), loaded=H.length>0, busy=false, lastErr='', page='home';
 let dic=get(K.dict,null);
 if(!dic){const o=get(K.oldTerms,[]);const t=(Array.isArray(o)?o:[]).map(x=>({w:String(x&&x.w||'').trim(),r:String(x&&x.r||'').trim()})).filter(x=>x.w);dic={terms:t,rev:0,send:t.length>0,n:0}}
 const saveDic=()=>put(K.dict,dic);
-const needApply=()=>ready()&&!dic.send?dic.rev>(dic.applied||0):dic.handed==null?dic.terms.length>0||dic.n>0:dic.n!==dic.handed;
 
 /* ========== 中つぎ ========== */
 async function call(body,ms){
@@ -312,7 +319,7 @@ async function refresh(all){
 function showBusy(){$('#reload').setAttribute('aria-busy',busy)}
 
 let timer;
-function toast(msg,label,fn){const t=$('#toast');t.replaceChildren(el('span','',msg));if(label){const b=el('button','',label);b.onclick=()=>{fn();t.classList.remove('on')};t.append(b)}t.classList.add('on');clearTimeout(timer);timer=setTimeout(()=>t.classList.remove('on'),label?5000:2200)}
+function toast(msg,label,fn,ms){const t=$('#toast');t.replaceChildren(el('span','',msg));if(label){const b=el('button','',label);b.onclick=()=>{fn();t.classList.remove('on')};t.append(b)}t.classList.add('on');clearTimeout(timer);timer=setTimeout(()=>t.classList.remove('on'),ms||(label?5000:2200))}
 async function copy(s){try{await navigator.clipboard.writeText(s)}catch(e){const a=el('textarea');a.value=s;a.style.cssText='position:fixed;opacity:0';document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();if(!ok)return toast('コピーできませんでした')}toast('コピーしました');return true}
 const hm=t=>t.getHours()+':'+String(t.getMinutes()).padStart(2,'0');
 function dayName(t){const a=new Date(t);a.setHours(0,0,0,0);const b=new Date();b.setHours(0,0,0,0);const n=Math.round((b-a)/DAY);return n==0?'今日':n==1?'昨日':(t.getMonth()+1)+'月'+t.getDate()+'日（'+'日月火水木金土'[t.getDay()]+'）'}
@@ -338,7 +345,7 @@ function home(){
   $('#setup').hidden=ready();$('#homeGrid').hidden=!H.length;
   const e=$('#homeEmpty');e.hidden=!ready()||H.length>0;e.textContent=waiting();
   $('#recent').replaceChildren();if(!H.length)return;
-  $('#latest').textContent=H[0].s;const lt=new Date(H[0].t);$('#latestWhen').textContent=dayName(lt)+' '+hm(lt);$('#latestCopy').onclick=()=>use(H[0]);$('#latestFix').onclick=()=>toWrite(H[0].s);
+  $('#latest').textContent=H[0].s;const lt=new Date(H[0].t);$('#latestWhen').textContent=dayName(lt)+' '+hm(lt);$('#latestCopy').onclick=()=>use(H[0]);$('#latestFix').onclick=()=>toWrite(H[0].s);$('#latestShape').replaceChildren(...SHAPES.slice(0,4).map(([n,k])=>{const b=el('button','',n);b.type='button';b.onclick=()=>{if(working)return;toWrite(H[0].s);shape(k)};return b}));
   const unit=(id,n,u)=>{$(id).replaceChildren(String(n),el('small','',u))};
   const now=new Date();now.setHours(0,0,0,0);const W=18,start=new Date(now);start.setDate(start.getDate()-now.getDay()-(W-1)*7);
   const sun=new Date(now);sun.setDate(sun.getDate()-now.getDay());const week=H.filter(h=>h.t>=+sun);
@@ -362,7 +369,6 @@ function hist(){
 }
 function dict(){
   const q=$('#qd').value.trim().toLowerCase(),box=$('#dict');box.replaceChildren();
-  $('#sync').hidden=!needApply();
   $('#dictNote').textContent=dic.send&&ready()?'ほかの機械には、まだ送れていません。':'';
   const hit=dic.terms.filter(d=>(d.w+d.r).toLowerCase().includes(q));
   if(!hit.length)return box.append(el('p','empty',q?'「'+$('#qd').value.trim()+'」は見つかりませんでした':'よく使う言葉を追加すると、その書き方でそろえます'));
@@ -398,22 +404,44 @@ async function pullDic(){
 }
 const shortcutUrl=text=>'shortcuts://run-shortcut?name='+encodeURIComponent(scName())+(text==null?'':'&input=text&text='+encodeURIComponent(text));
 function open_(u){location.href=u}
-function speak(){open_(shortcutUrl())}
-function apply(){const t=dic.terms.map(d=>{const n=[];if(d.r)n.push('読み：'+d.r);if(d.m&&d.m.length)n.push('よくある聞きまちがい：'+d.m.join('、'));return n.length?d.w+'（'+n.join('／')+'）':d.w}).join('\n')||'（なし）';dic.handed=dic.n;if(!dic.send){dic.applied=dic.rev;dic.tell=true}saveDic();dict();open_(shortcutUrl(t));tellApplied()}
+// 話す前の最新を覚えておき、戻ったら新しい文を下書きへ渡す
+let wait=null;
+function speak(){wait=page=='write'?{id:H[0]&&H[0].id,at:Date.now()}:null;open_(shortcutUrl())}
+async function arrive(){
+  const w=wait;if(!w)return refresh();
+  for(let i=0;i<6&&wait===w;i++){
+    while(busy)await sleep(200);await refresh();const h=H[0];
+    if(h&&h.id!==w.id&&h.t>w.at-90000){wait=null;if(page!='write')return;
+      if(!T.value.trim())toWrite(h.s);else toast('話した文が届きました','下書きに入れる',()=>toWrite(h.s),9000);return}
+    await sleep(2500)}
+  if(wait===w)wait=null;
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
-/* ========== 書く：文を選んで、その場で直す ========== */
-const ORDERS=[['ていねいに','ていねいな、です・ます調の文にして'],['短く','大事なことを落とさずに、半分くらいの長さにして'],['箇条書きに','「・」の箇条書きにして'],['メール文に','そのまま送れるメールの本文にして']];
-const T=$('#t');let sel=[0,0],back=[],working=false;T.value=get('syvoice2.draft','');
-const keep=()=>put('syvoice2.draft',T.value);
+/* ========== 下書き：形を変え、空らんを埋めて、メールに渡す ========== */
+const SHAPES=[['構造的に','tidy'],['保護者へ','parent'],['箇条書き','list'],['短く','short'],['職員へ','staff'],['会議メモ','memo']];
+const T=$('#t'),J=$('#subj');let sel=[0,0],back=[],working=false,src='',form='',warned=false;
+{const d=get('syvoice2.draft','');T.value=typeof d=='string'?d:d.t||'';J.value=d.j||'';src=d.src||'';form=d.form||''}
+const MAIL=k=>k=='parent'||k=='staff';
+const keep=()=>{warned=false;put('syvoice2.draft',{t:T.value,j:J.value,src,form})};
+const snap=()=>{back.push({t:T.value,j:J.value,src,form});if(back.length>20)back.shift()};
+const load=d=>{T.value=d.t;J.value=d.j;src=d.src;form=d.form;sel=[0,0];keep()};
+const hasSubj=()=>MAIL(form)||!!J.value;
+const whole=()=>(hasSubj()&&J.value.trim()?'件名：'+J.value.trim()+'\n\n':'')+T.value.trim();
+const split=s=>{const m=/^\s*件名[：:][ \t]*(.*)(?:\n+|$)/.exec(s);return m?{j:m[1].trim(),t:s.slice(m[0].length).trim()}:{j:'',t:s}};
 const part=()=>sel[1]>sel[0]?sel:[0,T.value.length];
+const HOLE=/〔[^〔〕\n]{0,30}〕/g;
+function hole(i,x){const a=T.value.indexOf(x,i);if(a<0)return;T.focus();T.setSelectionRange(a,a+x.length);sel=[a,a+x.length];scope()}
+function holes(){const a=[...T.value.matchAll(HOLE)],b=$('#holes');b.hidden=!a.length;b.replaceChildren(el('span','','埋めるところ'),...a.map(m=>{const c=el('button','',m[0].slice(1,-1)||'空らん');c.type='button';c.onclick=()=>hole(m.index,m[0]);return c}));return a}
 function scope(){const s=T.value.slice(sel[0],sel[1]).trim().replace(/\s+/g,' '),p=$('#scope');
-  if(s)p.replaceChildren('選んだところを直します：',el('b','',s.length>40?s.slice(0,40)+'…':s));else p.textContent='文の一部を選ぶと、そこだけ直せます。選ばなければ、全部を直します。';
-  const none=!T.value.trim()||working;document.querySelectorAll('#chips button,#ask button,#wcopy,#wsend,#wclear').forEach(b=>b.disabled=none);$('#wback').disabled=working||!back.length;T.readOnly=working}
+  if(s)p.replaceChildren('選んだところを直します：',el('b','',s.length>40?s.slice(0,40)+'…':s));else p.textContent='どう直すかを伝えると、全部を直します。文の一部を選ぶと、そこだけ直せます。';
+  const none=!T.value.trim()||working;document.querySelectorAll('#forms button,#ask button,#wcopy,#wsend,#wclear,#wmail').forEach(b=>b.disabled=none);$('#wback').disabled=working||!back.length;T.readOnly=J.readOnly=working;
+  $('#subjBox').hidden=!hasSubj();document.querySelectorAll('#forms button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k==form));holes()}
 function wmsg(t,bad){const m=$('#wmsg');m.textContent=t;m.className=bad?'bad':''}
 // 下のらんを押しても、選んだ所を覚えておく
 document.addEventListener('selectionchange',()=>{if(document.activeElement===T){sel=[T.selectionStart,T.selectionEnd];scope()}});
-T.oninput=()=>{sel=[T.selectionStart,T.selectionEnd];keep();scope()};
-function swap(text,a,b){back.push(T.value);if(back.length>20)back.shift();T.value=T.value.slice(0,a)+text+T.value.slice(b);sel=[a,a+text.length];keep()}
+T.oninput=()=>{sel=[T.selectionStart,T.selectionEnd];src='';keep();scope()};J.oninput=()=>keep();
+function swap(text,a,b){snap();src='';T.value=T.value.slice(0,a)+text+T.value.slice(b);sel=[a,a+text.length];keep()}
 /* 直した聞きまちがいを、辞書に覚える。失敗しても、文には関係しない */
 async function learn(d){
   const list=(Array.isArray(d.fix)?d.fix:[]).filter(x=>d.text.includes(x.w));if(!list.length)return;
@@ -428,20 +456,33 @@ async function fix(body){
   catch(e){wmsg(e.message+' 文はそのままです。',true)}
   working=false;scope();
 }
-[['話した文を整える',null],...ORDERS].forEach(([n,o])=>{const b=el('button','',n);b.type='button';b.onclick=()=>fix(o?{mode:'voice_edit',order:o}:{mode:'voice',kind:'',auto:true});$('#chips').append(b)});
+/* 形を変える。手で直していなければ、いつも元の文から作るので、何度変えても中身が減らない */
+async function shape(k){
+  if(working||!T.value.trim())return;if(!ready())return wmsg('先に、ホームの右上の設定で、住所と合言葉を入れてください。',true);
+  const from=src||whole();working=true;scope();wmsg('「'+SHAPES.find(x=>x[1]==k)[0]+'」の形にしています…');
+  try{const d=await call({mode:'voice_form',text:from,form:k},90000);if(d.form!==k)throw new Error('中つぎが古い版です。ver1.12にしてください。');
+    snap();T.value=d.text;J.value=d.subject||'';src=from;form=k;sel=[0,0];keep();
+    const n=[...T.value.matchAll(HOLE)].length;wmsg(n?'できました。青い点線のところを埋めてください。':'できました')}
+  catch(e){wmsg(e.message+' 文はそのままです。',true)}
+  working=false;scope();
+}
+SHAPES.forEach(([n,k])=>{const b=el('button','',n);b.type='button';b.dataset.k=k;b.onclick=()=>shape(k);$('#forms').append(b)});
 $('#ask').onsubmit=e=>{e.preventDefault();const o=$('#o').value.trim();if(!o)return wmsg('どう直すかを入れてください。例：もっとやさしく',true);$('#o').blur();fix({mode:'voice_edit',order:o})};
-$('#wback').onclick=()=>{if(!back.length)return;T.value=back.pop();sel=[0,0];keep();scope();wmsg('元に戻しました')};
-$('#wcopy').onclick=()=>copy(T.value.slice(...part()));
-$('#wclear').onclick=()=>{swap('',0,T.value.length);scope();wmsg('消しました。「元に戻す」で戻せます。')};
-$('#wsend').onclick=async()=>{if(!ready())return wmsg('先に、ホームの右上の設定で、住所と合言葉を入れてください。',true);const s=T.value.slice(...part());working=true;scope();wmsg('送っています…');try{await call({mode:'voice_log',text:s});wmsg('送りました。履歴とパソコンの画面に出ます。');refresh()}catch(e){wmsg(e.message,true)}working=false;scope()};
-function toWrite(s){if(T.value&&T.value!==s)back.push(T.value);T.value=s;sel=[0,0];keep();wmsg('');go('write')}
+$('#wback').onclick=()=>{if(!back.length)return;load(back.pop());scope();wmsg('元に戻しました')};
+$('#wcopy').onclick=()=>copy(sel[1]>sel[0]?T.value.slice(...sel):MAIL(form)?T.value.trim():whole());
+$('#wclear').onclick=()=>{snap();load({t:'',j:'',src:'',form:''});scope();wmsg('消しました。「元に戻す」で戻せます。')};
+/* メールの画面を開くだけ。宛先を入れて送るのは本人 */
+$('#wmail').onclick=()=>{
+  const h=holes();if(h.length&&!warned){hole(h[0].index,h[0][0]);warned=true;return wmsg('まだ埋めていないところがあります。このまま開くときは、もう一度押してください。',true)}
+  wmsg('');const e=x=>encodeURIComponent(x.replace(/\r?\n/g,'\r\n'));open_('mailto:?subject='+e(J.value.trim())+'&body='+e(T.value.trim()))};
+$('#wsend').onclick=async()=>{if(!ready())return wmsg('先に、ホームの右上の設定で、住所と合言葉を入れてください。',true);const s=sel[1]>sel[0]?T.value.slice(...sel):whole();working=true;scope();wmsg('送っています…');try{await call({mode:'voice_log',text:s});wmsg('送りました。履歴とパソコンの画面に出ます。');refresh()}catch(e){wmsg(e.message,true)}working=false;scope()};
+function toWrite(s){if(working)return;if(T.value.trim()&&whole()!==s)snap();const d=split(s);load({...d,src:'',form:''});wmsg('');go('write')}
 
 function draw(){errors();if(page=='write')scope();if(page=='home')home();if(page=='hist')hist();if(page=='dict')dict()}
-function go(p){page=p;document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!='p-'+p);document.querySelectorAll('.tab').forEach(b=>b.dataset.p==p?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));if(p=='hist')shown=60;if(p=='dict')pullDic();draw();scrollTo(0,0)}
+function go(p){page=p;document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!='p-'+p);document.querySelectorAll('.tab').forEach(b=>b.dataset.p==p?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));if(p=='hist')shown=60;if(p=='dict')pullDic();if(p=='set')signLoad();draw();scrollTo(0,0)}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>go(b.dataset.p));
 $('#qh').oninput=()=>{shown=60;hist()};$('#qd').oninput=dict;
 $('#mic').onclick=speak;$('#setBack').onclick=()=>go('home');$('#reload').onclick=()=>ready()?refresh():go('set');$('#toSet').onclick=$('#gearBtn').onclick=()=>go('set');
-$('#syncBtn').onclick=$('#again').onclick=apply;
 $('#add').onclick=()=>{$('#w').value=$('#r').value='';$('#werr').textContent='';$('#dlg').showModal();$('#w').focus()};
 $('#cancel').onclick=()=>$('#dlg').close();
 $('#dlg').onclick=e=>{if(e.target==$('#dlg'))$('#dlg').close()};
@@ -462,8 +503,11 @@ $('#check').onclick=async()=>{
   while(busy)await new Promise(r=>setTimeout(r,200));
   await refresh();m.textContent=lastErr||'つながりました。履歴は'+H.length+'件あります。';if(!lastErr)pullDic()};
 $('#reread').onclick=async()=>{const m=$('#setMsg');if(!ready())return m.textContent='先に、住所と合言葉を入れてください。';m.textContent='読み直しています…';while(busy)await new Promise(r=>setTimeout(r,200));await refresh(true);m.textContent=lastErr||'読み直しました。履歴は'+H.length+'件あります。'};
+/* メールの名のり（中つぎに置き、ショートカットと同じものを使う） */
+async function signLoad(){if(!ready())return;try{const d=await call({mode:'voice_sign'});if(d.sign&&document.activeElement!==$('#sign'))$('#sign').value=d.sign}catch(e){}}
+$('#sign').onchange=async e=>{const m=$('#signMsg');if(!ready())return m.textContent='先に、住所と合言葉を入れてください。';m.textContent='保存しています…';try{const d=await call({mode:'voice_sign',sign:e.target.value});if(!d.sign)throw new Error('中つぎが古い版です。ver1.12にしてください。');e.target.value=d.sign;m.textContent='保存しました。「'+d.sign+'です。」と名のります。'}catch(x){m.textContent='保存できませんでした。'+x.message}};
 /* ショートカットから戻ったら、新しくする */
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'){refresh();pullDic()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'){arrive();pullDic()}});
 go({his:'hist',hist:'hist',dic:'dict',dict:'dict',set:'set',write:'write'}[location.hash.slice(1)]||'home');
 refresh();if(page!='dict')pullDic();
 if(/[?&]rec=1\b/.test(location.search)){history.replaceState(null,'',location.pathname);speak()}
