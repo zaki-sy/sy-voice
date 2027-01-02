@@ -13,10 +13,10 @@
 <link rel="icon" href="icon.png">
 <title>SY Voice</title>
 <!--
-  SY Voice ver3.1
+  SY Voice ver3.2
   ・話す：真ん中のマイクで、上の小さな画面がその場で聞き取る（Safariの音声認識→中つぎ→コピー→Notion）。使えない開き方のときは、ショートカット「SY Voice」を呼び出す
   ・履歴：Notion の表「SY Voice Log」を、中つぎ（GAS）から読む
-  ・下書き：話した文を「保護者へ」などの形にし、空らんを埋めて、メールに渡す（中つぎ ver1.12 が要る）。送信はしない
+  ・下書き：話した文を「家庭へ」など、送る相手に合う形にし、空らんを埋めて、メールに渡す（中つぎ ver1.14 が要る）。送信はしない
   ・辞書：中つぎに預けて iPhone と iPad でそろえる。ショートカット ver0.5 は、中つぎの辞書をそのまま使う
 -->
 <style>
@@ -253,7 +253,7 @@ dialog .row .btn{flex:1;min-height:50px;border-radius:25px}
   <h2>メールの名のり</h2>
   <div class="list"><label class="field item"><span>「〜です。」に入る言葉</span><input id="sign" maxlength="60" autocomplete="off" placeholder="担任"></label></div>
   <p class="note" id="signMsg" role="status">例：〇〇中学校 3年1組担任。空にすると「担任」になります。</p>
-  <p class="note" style="margin-top:28px">SY Voice ver3.1</p>
+  <p class="note" style="margin-top:28px">SY Voice ver3.2</p>
 </section>
 </main>
 
@@ -358,7 +358,7 @@ function home(){
   $('#setup').hidden=ready();$('#homeGrid').hidden=!H.length;
   const e=$('#homeEmpty');e.hidden=!ready()||H.length>0;e.textContent=waiting();
   $('#recent').replaceChildren();if(!H.length)return;
-  $('#latest').textContent=H[0].s;const lt=new Date(H[0].t);$('#latestWhen').textContent=dayName(lt)+' '+hm(lt);$('#latestCopy').onclick=()=>use(H[0]);$('#latestFix').onclick=()=>toWrite(H[0].s);$('#latestShape').replaceChildren(...SHAPES.slice(0,4).map(([n,k])=>{const b=el('button','',n);b.type='button';b.onclick=()=>{if(working)return;toWrite(H[0].s);shape(k)};return b}));
+  $('#latest').textContent=H[0].s;const lt=new Date(H[0].t);$('#latestWhen').textContent=dayName(lt)+' '+hm(lt);$('#latestCopy').onclick=()=>use(H[0]);$('#latestFix').onclick=()=>toWrite(H[0].s);$('#latestShape').replaceChildren(...SHAPES.map(([n,k])=>{const b=el('button','',n);b.type='button';b.onclick=()=>{if(working)return;toWrite(H[0].s);shape(k)};return b}));
   const unit=(id,n,u)=>{$(id).replaceChildren(String(n),el('small','',u))};
   const now=new Date();now.setHours(0,0,0,0);const W=18,start=new Date(now);start.setDate(start.getDate()-now.getDay()-(W-1)*7);
   const sun=new Date(now);sun.setDate(sun.getDate()-now.getDay());const week=H.filter(h=>h.t>=+sun);
@@ -481,7 +481,7 @@ async function finish(){
   if([...raw].length>20)try{const d=await call({mode:'voice_phone',text:raw},90000);if(!d.text)throw new Error('中つぎが古い版です。');text=d.text;fix=d.fix}catch(e){bad=e.message}
   if(L!==l)return give('');
   give(text);const ok=await Promise.race([copied,sleep(1500)]);if(L!==l)return;L=null;micLook();
-  live('done',bad?'整えられなかったので、話した文のままです':ok?'コピーしました':'できました',text,[[ok?'もう一度コピー':'コピー',()=>copy(text),!ok],['保護者へ',()=>{if(working)return;closeLive();toWrite(text);shape('parent')}],['下書きに入れる',()=>{closeLive();toWrite(text)},ok]]);
+  live('done',bad?'整えられなかったので、話した文のままです':ok?'コピーしました':'できました',text,[[ok?'もう一度コピー':'コピー',()=>copy(text),!ok],['家庭へ',()=>{if(working)return;closeLive();toWrite(text);shape('parent')}],['下書きに入れる',()=>{closeLive();toWrite(text)},ok]]);
   if(bad)toast(bad,null,null,5000);
   try{const d=await call({mode:'phone_done',text,fix},60000);if(d.note)toast(d.note.replace(/\n/g,' '),null,null,4000);refresh();pullDic()}catch(e){toast('履歴に残せませんでした。'+e.message,null,null,5000)}
 }
@@ -490,7 +490,7 @@ function showHow(){$('#how').value=how();$('#how').disabled=!SR}
 $('#how').onchange=e=>put('syvoice3.mic',{m:e.target.value});
 
 /* ========== 下書き：形を変え、空らんを埋めて、メールに渡す ========== */
-const SHAPES=[['構造的に','tidy'],['保護者へ','parent'],['箇条書き','list'],['短く','short'],['職員へ','staff'],['会議メモ','memo']];
+const SHAPES=[['箇条書き','list'],['家庭へ','parent'],['目上の人へ','senior'],['親しい人へ','friend'],['職員へ','staff'],['短く','short']];
 const T=$('#t'),J=$('#subj');let sel=[0,0],back=[],working=false,src='',form='',warned=false;
 {const d=get('syvoice2.draft','');T.value=typeof d=='string'?d:d.t||'';J.value=d.j||'';src=d.src||'';form=d.form||''}
 const MAIL=k=>k=='parent'||k=='staff';
@@ -531,7 +531,7 @@ async function fix(body){
 async function shape(k){
   if(working||!T.value.trim())return;if(!ready())return wmsg('先に、ホームの右上の設定で、住所と合言葉を入れてください。',true);
   const from=src||whole();working=true;scope();wmsg('「'+SHAPES.find(x=>x[1]==k)[0]+'」の形にしています…');
-  try{const d=await call({mode:'voice_form',text:from,form:k},90000);if(d.form!==k)throw new Error('中つぎが古い版です。ver1.12にしてください。');
+  try{const d=await call({mode:'voice_form',text:from,form:k},90000);if(d.form!==k)throw new Error('中つぎが古い版です。ver1.14にしてください。');
     snap();T.value=d.text;J.value=d.subject||'';src=from;form=k;sel=[0,0];keep();
     const n=[...T.value.matchAll(HOLE)].length;wmsg(n?'できました。青い点線のところを埋めてください。':'できました')}
   catch(e){wmsg(e.message+' 文はそのままです。',true)}
